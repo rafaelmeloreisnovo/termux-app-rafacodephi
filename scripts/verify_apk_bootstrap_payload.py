@@ -18,7 +18,7 @@ SPECS = {'armeabi-v7a': (1, 40, 'arm'), 'arm64-v8a': (2, 183, 'aarch64')}
 def discover_packaged_apk_directory(requested: Path, expected_tag: str = '') -> Path:
     """Find one packaged APK matrix by AGP metadata, not guessed layout.
 
-    Only used when the legacy <build>/outputs/apk/<type> directory is absent.
+    Used for canonical AGP output requests, even when the legacy directory exists.
     Fail closed on missing, incomplete, stale-tag or ambiguous outputs.
     """
     if requested.name not in ('debug', 'release') or requested.parent.name != 'apk':
@@ -41,6 +41,8 @@ def discover_packaged_apk_directory(requested: Path, expected_tag: str = '') -> 
                 raise ValueError('unsafe APK metadata output path: ' + str(metadata_path))
             if expected_tag and not all(name.startswith('termux-app_' + expected_tag + '_') for name in names):
                 continue
+            if len(names) != len(set(names)):
+                raise ValueError('duplicate APK metadata outputs: ' + str(metadata_path))
             if any(not (metadata_path.parent / name).is_file() or
                    (metadata_path.parent / name).stat().st_size == 0 for name in names):
                 raise ValueError('metadata references missing/empty APK: ' + str(metadata_path))
@@ -152,7 +154,7 @@ if __name__ == '__main__':
     try:
         bootstraps = {'arm': a.bootstrap_arm, 'aarch64': a.bootstrap_aarch64}
         apk = a.apk
-        if not apk.exists() and apk.parent.name == 'apk' and apk.name in ('debug', 'release'):
+        if apk.parent.name == 'apk' and apk.name in ('debug', 'release'):
             apk = discover_packaged_apk_directory(apk, os.environ.get('TERMUX_APK_VERSION_TAG', ''))
         if apk.is_dir():
             metadata = json.loads((apk / 'output-metadata.json').read_text())
