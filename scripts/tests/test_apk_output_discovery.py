@@ -49,6 +49,41 @@ class ApkDiscoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'duplicate APK'):
                 artifact_paths(self.requested)
 
+    def test_existing_canonical_directory_ignores_unlisted_apk(self):
+        name = 'termux-app_v1_arm64-v8a.apk'
+        self.make(self.requested, [name])
+        (self.requested / 'stale.apk').write_bytes(b'stale')
+        with patch.dict('os.environ', {'TERMUX_APK_VERSION_TAG': 'v1'}):
+            self.assertEqual(artifact_paths(self.requested), [self.requested / name])
+
+    def test_existing_canonical_directory_rejects_stale_tag(self):
+        self.make(self.requested, ['termux-app_old_arm64-v8a.apk'])
+        with patch.dict('os.environ', {'TERMUX_APK_VERSION_TAG': 'v1'}):
+            with self.assertRaisesRegex(ValueError, 'exactly one'):
+                artifact_paths(self.requested)
+
+    def test_existing_canonical_directory_rejects_duplicate_metadata(self):
+        name = 'termux-app_v1_arm64-v8a.apk'
+        self.make(self.requested, [name, name])
+        with patch.dict('os.environ', {'TERMUX_APK_VERSION_TAG': 'v1'}):
+            with self.assertRaisesRegex(ValueError, 'duplicate APK'):
+                artifact_paths(self.requested)
+
+    def test_existing_canonical_directory_requires_metadata(self):
+        self.requested.mkdir(parents=True)
+        (self.requested / 'termux-app_v1_arm64-v8a.apk').write_bytes(b'fake-apk')
+        with patch.dict('os.environ', {'TERMUX_APK_VERSION_TAG': 'v1'}):
+            with self.assertRaisesRegex(ValueError, 'exactly one'):
+                artifact_paths(self.requested)
+
+    def test_existing_canonical_directory_rejects_ambiguous_matrix(self):
+        name = 'termux-app_v1_arm64-v8a.apk'
+        self.make(self.requested, [name])
+        self.make(self.requested.parent / 'flavor' / 'debug', [name])
+        with patch.dict('os.environ', {'TERMUX_APK_VERSION_TAG': 'v1'}):
+            with self.assertRaisesRegex(ValueError, 'exactly one'):
+                artifact_paths(self.requested)
+
     def test_intermediates_fallback(self):
         expected = self.build / 'intermediates' / 'apk' / 'apt-android-7' / 'debug'
         self.make(expected, ['termux-app_v1_arm64-v8a.apk'])

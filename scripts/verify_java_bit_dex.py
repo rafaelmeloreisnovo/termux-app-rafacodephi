@@ -157,7 +157,7 @@ def verify(path):
 
 def artifact_paths(path):
     # Share the bootstrap gate's bounded AGP metadata discovery.
-    if not path.exists() and path.parent.name == "apk" and path.name in ("debug", "release"):
+    if path.parent.name == "apk" and path.name in ("debug", "release"):
         import os
         if __package__:
             from .verify_apk_bootstrap_payload import discover_packaged_apk_directory
