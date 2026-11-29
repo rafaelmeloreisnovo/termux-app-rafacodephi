@@ -7,7 +7,7 @@ on:
   pull_request:
     branches: [master]
   push:
-    branches: [master]
+    branches: [master, 'review/pr546-apk-metadata-custody-20261128'] # isolated validation; remove before promotion
   workflow_dispatch:
 
 permissions:

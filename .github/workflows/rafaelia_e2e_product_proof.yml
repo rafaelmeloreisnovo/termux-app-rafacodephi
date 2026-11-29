@@ -24,6 +24,8 @@ on:
       - 'docs/RAFCODEPHI_E2E_PRODUCT_PROOF_V1.md'
       - '.github/workflows/rafaelia_e2e_product_proof.yml'
       - 'reports/device-e2e/**'
+  push:
+    branches: ['review/pr546-apk-metadata-custody-20261128'] # isolated validation; remove before promotion
   workflow_dispatch:
     inputs:
       torre_correlation_id:
