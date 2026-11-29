@@ -14,7 +14,7 @@ BIN_DIR := bin/freestanding
 COMMON_CFLAGS := -ffreestanding -nostdlib -nostdinc -fno-builtin \
 	-fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables \
 	-ffunction-sections -fdata-sections -fPIE -O2 -Wall -Wextra -Werror \
-	-I./src/bootstrap
+	-I./src/bootstrap -MMD -MP
 COMMON_LDFLAGS := -nostdlib -fuse-ld=lld -Wl,-static,-pie,-e,_start,--gc-sections,--build-id=none \
 	-Wl,-z,max-page-size=16384
 
@@ -43,19 +43,19 @@ bootstrap: bootstrap-aarch64 bootstrap-arm
 bootstrap-aarch64: $(BIN_DIR)/aarch64/raf-bootstrap-ninja
 bootstrap-arm: $(BIN_DIR)/arm/raf-bootstrap-ninja
 
-$(BUILD_DIR)/aarch64/%.o: src/%.c
+$(BUILD_DIR)/aarch64/%.o: src/%.c Makefile.freestanding
 	@mkdir -p $(dir $@)
 	$(CC) -target $(TARGET_aarch64) $(COMMON_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/aarch64/%.o: src/%.S
+$(BUILD_DIR)/aarch64/%.o: src/%.S Makefile.freestanding
 	@mkdir -p $(dir $@)
 	$(CC) -target $(TARGET_aarch64) $(COMMON_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/arm/%.o: src/%.c
+$(BUILD_DIR)/arm/%.o: src/%.c Makefile.freestanding
 	@mkdir -p $(dir $@)
 	$(CC) -target $(TARGET_arm) -march=armv7-a -mfloat-abi=softfp $(COMMON_CFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/arm/%.o: src/%.S
+$(BUILD_DIR)/arm/%.o: src/%.S Makefile.freestanding
 	@mkdir -p $(dir $@)
 	$(CC) -target $(TARGET_arm) -march=armv7-a -mfloat-abi=softfp $(COMMON_CFLAGS) -c $< -o $@
 
@@ -69,21 +69,28 @@ $(BIN_DIR)/arm/raf-bootstrap-ninja: $(ARM_OBJS)
 
 verify-freestanding:
 	@echo '[CHECK] source freestanding/no hosted headers'
-	@! grep -REn '^#include[[:space:]]*<(stdio|stdlib|string|unistd|fcntl|pthread|time|sys/|android/|jni)' \
-		$(BOOTSTRAP_C) src/bootstrap/freestanding.h src/bootstrap/syscall_arm.h
-	@! grep -REn '(^|[^A-Za-z0-9_])(malloc|calloc|realloc|free|printf|fprintf|pthread_[A-Za-z0-9_]+)[[:space:]]*\(' \
+	@set -eu; \
+	  absent() { if grep -REn "$$@"; then return 1; else rc=$$?; [ "$$rc" -eq 1 ]; fi; }; \
+	  absent '^#include[[:space:]]*<(stdio|stdlib|string|unistd|fcntl|pthread|time|sys/|android/|jni)' \
+		$(BOOTSTRAP_C) src/bootstrap/freestanding.h src/bootstrap/syscall_arm.h; \
+	  absent '(^|[^A-Za-z0-9_])(malloc|calloc|realloc|free|printf|fprintf|pthread_[A-Za-z0-9_]+)[[:space:]]*\(' \
 		$(BOOTSTRAP_C)
 	@echo 'FREESTANDING_SOURCE_POLICY=PASS'
 
 verify-elf: bootstrap
 	@set -eu; \
-	for f in $(BIN_DIR)/aarch64/raf-bootstrap-ninja $(BIN_DIR)/arm/raf-bootstrap-ninja; do \
+	for arch in aarch64 arm; do \
+		f="$(BIN_DIR)/$$arch/raf-bootstrap-ninja"; \
+		case "$$arch" in aarch64) machine=AArch64; class=ELF64;; arm) machine=ARM; class=ELF32;; esac; \
 		echo "[ELF] $$f"; \
-		$(READELF) -hW "$$f" | grep -Eq 'Machine:[[:space:]]+(AArch64|ARM)'; \
-		if $(READELF) -dW "$$f" 2>/dev/null | grep -q '(NEEDED)'; then \
-			echo "ERROR: DT_NEEDED present in $$f" >&2; exit 1; \
-		fi; \
-		undef="$$( $(NM) -u "$$f" 2>/dev/null || true )"; \
+		header="$$(LC_ALL=C $(READELF) -hW "$$f")"; \
+		printf '%s\n' "$$header" | grep -Eq "Machine:[[:space:]]+$$machine([[:space:]]|$$)"; \
+		printf '%s\n' "$$header" | grep -Eq "Class:[[:space:]]+$$class([[:space:]]|$$)"; \
+		dynamic="$$(LC_ALL=C $(READELF) -dW "$$f")"; \
+		case "$$dynamic" in *'(NEEDED)'*) echo "ERROR: DT_NEEDED present in $$f" >&2; exit 1;; esac; \
+		segments="$$(LC_ALL=C $(READELF) -lW "$$f")"; \
+		case "$$segments" in *INTERP*) echo "[ELF] INTERP present in $$f (loader dependency; not standalone proof)";; esac; \
+		undef="$$( $(NM) -u "$$f" )"; \
 		if [ -n "$$undef" ]; then echo "ERROR: undefined symbols in $$f: $$undef" >&2; exit 1; fi; \
 	done
 	@echo 'FREESTANDING_DUAL_ARM_ELF=PASS'
@@ -101,3 +108,5 @@ help:
 	@echo '  make -f Makefile.freestanding bootstrap-arm'
 	@echo '  make -f Makefile.freestanding verify-freestanding'
 	@echo '  make -f Makefile.freestanding verify-elf'
+
+-include $(A64_OBJS:.o=.d) $(ARM_OBJS:.o=.d)
