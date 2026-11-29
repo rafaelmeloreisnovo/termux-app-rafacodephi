@@ -17,6 +17,7 @@ on:
   push:
     branches:
       - master
+      - 'review/pr522-combined-20261128' # isolated validation; remove before promotion
       - main
       - 'android-15/**'
       - 'arm64/**'
