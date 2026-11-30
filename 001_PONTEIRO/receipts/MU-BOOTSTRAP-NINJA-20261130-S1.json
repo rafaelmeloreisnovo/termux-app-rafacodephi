@@ -1,0 +1,36 @@
+{
+  "mu_id": "MU-BOOTSTRAP-NINJA-20261130-S1",
+  "scope": "host synthetic cross-compilation of exact adapter/verifier blobs; not full controller or Android runtime",
+  "source_commit": "21d8feaff9b2a45a34170788d5e9243dcf1ded1b",
+  "predecessor": "09c0160cc245fd6c7c2e362480cc7c3f4a2f5b4e",
+  "source_blobs": {
+    "scripts/build_bootstrap_ninja.sh": "a2ae74eafcb835411b52a4931b17a77ec5b85823",
+    "scripts/verify_bootstrap_controller_elf.sh": "bce7793f48316117a2735e0549062ccfa211dffe"
+  },
+  "method": "Host Clang/LLD/Ninja/readelf/nm; C header and ARM assembly synthetic fixture; original Makefile compiler/linker flags supplied directly to exact scripts; Git blob identities matched locally and remote readback. Repository checkout unavailable from local host due DNS; committed fixture test script not executed as a whole.",
+  "observed_initial_failure": "Existing Android PIE flags emit PT_INTERP; initial strict no-interpreter gate rejected AArch64. Corrective successor preserves flags and accepts only ABI-specific Android linker, or no interpreter without dynamic relocations.",
+  "checks": {
+    "dual_arm_fixture": "PASS_SCOPED",
+    "second_build_no_work": "PASS_SCOPED",
+    "header_rebuild_both_abis": "PASS_SCOPED",
+    "wrong_abi_rejected": "PASS_SCOPED",
+    "failed_nm_rejected": "PASS_SCOPED",
+    "zero_jobs_rejected": "PASS_SCOPED",
+    "foreign_interpreter_rejected": "PASS_SCOPED"
+  },
+  "fixture_sha256": {
+    "aarch64": "07c46425ba253f3cbc8483081976ca208d542ca76e1fea17d9ec56d6338cf55c",
+    "arm": "9a6ce65d381b6e9c1a06f5628a690be6b13b291484d917796ab6b7711b49d998"
+  },
+  "gaps": {
+    "actual_controller": "NOT_RUN",
+    "full_fixture_test_script": "NOT_RUN",
+    "exact_head_ci": "NOT_OBSERVED",
+    "device": "NOT_RUN",
+    "apk": "NOT_RUN",
+    "performance": "NOT_MEASURED",
+    "ninja_replacement": "NOT_IMPLEMENTED"
+  },
+  "claim_allowed": false,
+  "rollback": "retain master; do not promote candidate; no deletion, release, or merge"
+}
