@@ -264,10 +264,9 @@ Java_com_termux_rafaelia_RafaeliaCore_profileNative(
     fd=(int)freestanding_open("/sys/devices/system/cpu/cpu4/cpufreq/cpuinfo_max_freq", O_RDONLY, 0);
     if(fd>=0){n=freestanding_read(fd,freq1,31);freestanding_close(fd);if(n>0)freq1[n]=0;}
 
-    int pgsz = 4096;
-#ifdef __ANDROID__
-    pgsz = 16384;
-#endif
+    raf_memory_layers_t memory_layers;
+    raf_memory_layers_get(&memory_layers);
+    int pgsz = (int)memory_layers.page_size;
     if (pgsz>0) {
         int pi=0; int v=pgsz;
         char tmp[12]; int tl=0;
