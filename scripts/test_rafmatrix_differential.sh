@@ -7,6 +7,12 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 c=app/src/main/cpp/freestanding/rafmatrix
 j=app/src/main/java/com/termux/app/rafmatrix
+# Strict PA policy: each production unit is self-contained; validate ABI snapshot.
+for unit in word engine fixture; do
+ sed -n '/^#ifndef RAFMATRIX_L0_H$/,/^#endif$/p' "$c/rafmatrix_$unit.c" | sed -n '1,/^#endif$/p' > "$tmp/abi-$unit"
+ sed -n '/^#ifndef RAFMATRIX_L0_H$/,/^#endif$/p' "$c/rafmatrix.h" > "$tmp/abi-header"
+ cmp "$tmp/abi-header" "$tmp/abi-$unit"
+done
 javac --release 8 -Xlint:all,-options -Werror -d "$tmp" "$j"/*.java tests/rafmatrix/RAFMatrixDump.java
 java -cp "$tmp" RAFMatrixDump > "$tmp/java.hex"
 cc -std=c11 -Wall -Wextra -Werror -O2 -I"$c" "$c/rafmatrix_word.c" "$c/rafmatrix_engine.c" "$c/rafmatrix_fixture.c" tests/rafmatrix/rafmatrix_c_selftest.c -o "$tmp/c-host"
