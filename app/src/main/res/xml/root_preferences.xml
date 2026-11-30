@@ -24,25 +24,6 @@
             android:targetClass="com.termux.app.activities.BetaOrchestratorActivity"/>
     </Preference>
 
-    <!-- Existing SettingsActivity listeners; no new exported components. -->
-    <Preference
-        app:key="android15_wizard"
-        app:title="Android · Preparação e permissões"
-        app:summary="Assistente existente; ações somente sob comando do operador"
-        app:persistent="false"/>
-
-    <Preference
-        app:key="system_audit"
-        app:title="Silício · Auditoria do sistema"
-        app:summary="ABI, páginas, runtime e diagnóstico local"
-        app:persistent="false"/>
-
-    <Preference
-        app:key="industrial_diagnostics"
-        app:title="Benchmark · Diagnóstico industrial"
-        app:summary="Métodos, medições e limites de evidência"
-        app:persistent="false"/>
-
     <Preference
         app:key="vectra_runtime"
         app:title="RAFCODEΦ · Vectra Runtime (diagnóstico)"

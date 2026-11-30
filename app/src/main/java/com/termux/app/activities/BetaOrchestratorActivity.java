@@ -54,6 +54,8 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
     private Button cancel;
     private Button openWizard;
     private Button openVectra;
+    private Button rafOpenSystemAudit;
+    private Button rafOpenIndustrialDiagnostics;
     private Button refresh;
     private Button exportAll;
     private boolean repairInProgress;
@@ -165,6 +167,15 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
             startActivity(new Intent(this, Android15WizardActivity.class)));
         openVectra = addButton(root, "OPEN FULL VECTRA DETAILS", v ->
             startActivity(new Intent(this, VectraRuntimeActivity.class)));
+
+        // RAF: existing expert routes remain inside the unified operator.
+        rafOpenSystemAudit = addButton(root, "Silício · Auditoria do sistema", v ->
+            startActivity(new Intent(this, SystemAuditActivity.class)));
+        rafOpenIndustrialDiagnostics = addButton(root, "Benchmark · Diagnóstico industrial", v -> {
+            Intent intent = new Intent(this, SystemAuditActivity.class);
+            intent.putExtra(SystemAuditActivity.EXTRA_FOCUS_INDUSTRIAL_DIAGNOSTICS, true);
+            startActivity(intent);
+        });
 
         TextView resultTitle = sectionTitle("Execution / Receipt Log");
         root.addView(resultTitle);
@@ -430,6 +441,8 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
         runFull.setEnabled(!running);
         openWizard.setEnabled(!running);
         openVectra.setEnabled(!running);
+        rafOpenSystemAudit.setEnabled(!running);
+        rafOpenIndustrialDiagnostics.setEnabled(!running);
         exportAll.setEnabled(!running);
         refresh.setEnabled(true);
         cancel.setEnabled(orchestrator.isRunning() || repairInProgress);
