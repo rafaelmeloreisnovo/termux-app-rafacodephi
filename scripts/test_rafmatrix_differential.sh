@@ -28,16 +28,20 @@ for mode in scalar neon; do
  else
   objects="$tmp/neon-engine.o $tmp/neon.o"
  fi
- clang -target aarch64-linux-android21 -nostdlib -fuse-ld=lld -Wl,-static,-pie,-e,_start,--gc-sections,--build-id=none -Wl,-z,max-page-size=16384 "$tmp/entry.o" "$tmp/word.o" "$tmp/fixture.o" $objects -o "$tmp/rafmatrix-$mode"
+ clang -target aarch64-linux-android21 -nostdlib -fuse-ld=lld -Wl,-static,-pie,--no-dynamic-linker,-e,_start,--gc-sections,--build-id=none -Wl,-z,max-page-size=16384 "$tmp/entry.o" "$tmp/word.o" "$tmp/fixture.o" $objects -o "$tmp/rafmatrix-$mode"
  readelf -hW "$tmp/rafmatrix-$mode" | grep -E 'Machine:.*AArch64'
+ readelf -lW "$tmp/rafmatrix-$mode" > "$tmp/program-headers"
+ if grep -q INTERP "$tmp/program-headers"; then echo "FAIL PT_INTERP"; exit 1; fi
+ readelf -rW "$tmp/rafmatrix-$mode" > "$tmp/relocs"
+ if grep -q R_AARCH64_ "$tmp/relocs"; then echo "FAIL runtime relocations without loader"; exit 1; fi
  readelf -dW "$tmp/rafmatrix-$mode" > "$tmp/dynamic"
  if grep -q '(NEEDED)' "$tmp/dynamic"; then echo 'FAIL DT_NEEDED'; exit 1; fi
  test -z "$(nm -u "$tmp/rafmatrix-$mode")"
  echo "PASS_SCOPED $mode ARM64 cross-link/no DT_NEEDED/no undefined"
 done
 if command -v qemu-aarch64 >/dev/null 2>&1; then
- qemu-aarch64 "$tmp/rafmatrix-scalar"
- qemu-aarch64 "$tmp/rafmatrix-neon"
+ timeout 10s qemu-aarch64 "$tmp/rafmatrix-scalar"
+ timeout 10s qemu-aarch64 "$tmp/rafmatrix-neon"
  echo 'PASS_SCOPED both guest fixtures under QEMU user mode; physical device NOT_RUN'
 else
  echo 'QEMU_USER_NOT_AVAILABLE; ARM64 execution NOT_RUN'
