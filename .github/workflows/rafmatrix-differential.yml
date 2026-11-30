@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: RAFMatrix Differential ELF
+on:
+  push:
+    paths:
+      - 'app/src/main/cpp/freestanding/rafmatrix/**'
+      - 'app/src/main/java/com/termux/app/rafmatrix/**'
+      - 'tests/rafmatrix/**'
+      - 'scripts/test_rafmatrix_differential.sh'
+      - '.github/workflows/rafmatrix-differential.yml'
+  pull_request:
+    paths:
+      - 'app/src/main/cpp/freestanding/rafmatrix/**'
+      - 'app/src/main/java/com/termux/app/rafmatrix/**'
+      - 'tests/rafmatrix/**'
+      - 'scripts/test_rafmatrix_differential.sh'
+      - '.github/workflows/rafmatrix-differential.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  differential:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/test_rafmatrix_differential.sh

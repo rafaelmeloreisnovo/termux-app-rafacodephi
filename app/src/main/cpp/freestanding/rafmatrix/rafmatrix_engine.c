@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* RAFCODEPHI / RAFAELIA — RAFMatrix C interpreter; COPYING. */
+#include "rafmatrix.h" /* No platform header. */
+typedef struct { RAFu32 op,s,t,d,r,c,k,arg,an,bn,dn; } RAFrow; /* Decoded instruction, caller stack. */
+static int RAFspan(RAFu32 cap,RAFu32 off,RAFu32 n){ /* Overflow-safe bounds. */
+    return n && off<=cap && n<=cap-off; /* No out-of-range pointer arithmetic. */
+} /* End bounds. */
+static int RAFoverlap(RAFu32 s,RAFu32 n,RAFu32 d,RAFu32 m){ /* Validated spans. */
+    return s<d+m && d<s+n; /* Half-open intervals. */
+} /* End alias. */
+static int RAFdecode(const RAFu32 *p,RAFrow *v,RAFu32 cap,RAFu64 *budget){ /* Preflight. */
+    v->op=p[0];v->s=p[1];v->t=p[2];v->d=p[3]; /* Instruction fields. */
+    v->r=p[4];v->c=p[5];v->k=p[6];v->arg=p[7]; /* Shape fields. */
+    if(v->op<RAF_COPY||v->op>RAF_CRC)return RAF_ERR_OPCODE; /* Unknown operation. */
+    if(!v->r||v->r>256||!v->c||v->c>256)return RAF_ERR_RANGE; /* Dimension bound. */
+    v->dn=v->an=v->r*v->c;v->bn=0; /* Default elementwise shape. */
+    switch(v->op){ /* Resolve operation-specific spans. */
+      case RAF_MATMUL: /* Matrix product. */
+        if(!v->k||v->k>256)return RAF_ERR_RANGE; /* Inner dimension. */
+        v->an=v->r*v->k;v->bn=v->k*v->c;*budget+=(RAFu64)v->dn*v->k;break; /* MAC work. */
+      case RAF_CRC: /* One result word. */
+        *budget+=(RAFu64)v->an*32;v->dn=1;break; /* Bit iteration budget. */
+      default: /* All other operations linear. */
+        if(v->op==RAF_XOR||v->op==RAF_ADD||v->op==RAF_QMUL)v->bn=v->an; /* Binary. */
+        *budget+=v->dn;break; /* Logical elements. */
+    } /* End shape resolution. */
+    if((v->op!=RAF_MATMUL&&v->k)||(v->op!=RAF_ROT&&v->arg)||(!v->bn&&v->t))return RAF_ERR_ARGUMENT; /* Reserved words. */
+    if(*budget>0x1000000ull)return RAF_ERR_BUDGET; /* Aggregate ceiling. */
+    if(!RAFspan(cap,v->s,v->an)||!RAFspan(cap,v->d,v->dn)||(v->bn&&!RAFspan(cap,v->t,v->bn)))return RAF_ERR_RANGE; /* Bounds. */
+    if(RAFoverlap(v->s,v->an,v->d,v->dn)||(v->bn&&RAFoverlap(v->t,v->bn,v->d,v->dn)))return RAF_ERR_ALIAS; /* Disjoint output. */
+    return RAF_OK; /* Validated instruction. */
+} /* End decode. */
+static void RAFdispatch(const RAFrow *v,RAFu32 *a){ /* No heap, external calls or syscalls. */
+    RAFu32 *d=a+v->d;const RAFu32 *s=a+v->s,*t=a+v->t; /* Validated pointers. */
+    if(v->op==RAF_MATMUL){ /* Independent traversal of output matrix. */
+        for(RAFu32 q=0;q<v->dn;++q){ /* Flatten output coordinates. */
+            RAFu32 row=q/v->c,col=q%v->c,sum=0; /* Logical index. */
+            for(RAFu32 k=0;k<v->k;++k)sum+=RAFqmul(s[row*v->k+k],t[k*v->c+col]); /* Modular accumulator. */
+            d[q]=sum; /* Output cell. */
+        } /* End product. */
+        return; /* Specialization complete. */
+    } /* End matmul. */
+    if(v->op==RAF_CRC){d[0]=RAFcrcWords(s,v->an);return;} /* Integrity leaf. */
+    for(RAFu32 i=0;i<v->dn;++i){ /* Elementwise dispatcher; future specialization per opcode. */
+        switch(v->op){ /* No external calls. */
+          case RAF_COPY:d[i]=s[i];break; /* Copy. */
+          case RAF_XOR:d[i]=s[i]^t[i];break; /* XOR. */
+          case RAF_ADD:d[i]=s[i]+t[i];break; /* Modular addition. */
+          case RAF_QMUL:d[i]=RAFqmul(s[i],t[i]);break; /* Q16. */
+          case RAF_ROT:d[i]=RAFrotate(s[i],v->arg);break; /* Rotation. */
+          case RAF_TRANSPOSE:d[(i%v->c)*v->r+i/v->c]=s[i];break; /* Transpose. */
+          default:break; /* Unreachable after preflight. */
+        } /* End operation. */
+    } /* End elements. */
+} /* End dispatch. */
+int RAFexecute(const RAFu32 *p,RAFu32 words,RAFu32 *a,RAFu32 cap){ /* Bounded interpreter. */
+    if(!p||!a||!words||words%8||words>0x150||cap>0x100000u)return RAF_ERR_ARGUMENT; /* Envelope. */
+    __UINTPTR_TYPE__ pp=(__UINTPTR_TYPE__)p,aa=(__UINTPTR_TYPE__)a; /* Address identity, not physical address. */
+    if(pp%4||aa%4)return RAF_ERR_ARGUMENT; /* Natural word alignment. */
+    if(pp<=aa ? aa-pp<(__UINTPTR_TYPE__)words*4 : pp-aa<(__UINTPTR_TYPE__)cap*4)return RAF_ERR_ALIAS; /* Program/arena disjoint. */
+    RAFrow rows[42];RAFu64 budget=0; /* Fixed bounded stack; no allocation. */
+    for(RAFu32 i=0;i<words/8;++i){ /* Full preflight. */
+        int rc=RAFdecode(p+i*8,&rows[i],cap,&budget);if(rc)return rc; /* Fail before writing. */
+    } /* End preflight. */
+    for(RAFu32 i=0;i<words/8;++i)RAFdispatch(&rows[i],a); /* Commit validated pipeline. */
+    return RAF_OK; /* Terminal status. */
+} /* End interpreter. */
