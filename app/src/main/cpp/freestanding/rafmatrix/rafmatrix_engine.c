@@ -30,6 +30,11 @@ static int RAFdecode(const RAFu32 *p,RAFrow *v,RAFu32 cap,RAFu64 *budget){ /* Pr
     if(RAFoverlap(v->s,v->an,v->d,v->dn)||(v->bn&&RAFoverlap(v->t,v->bn,v->d,v->dn)))return RAF_ERR_ALIAS; /* Disjoint output. */
     return RAF_OK; /* Validated instruction. */
 } /* End decode. */
+#if defined(RAF_MATRIX_NEON) && defined(__aarch64__)
+extern void RAFneonCopy(RAFu32 *,const RAFu32 *,RAFu32); /* AAPCS64 leaf. */
+extern void RAFneonXor(RAFu32 *,const RAFu32 *,const RAFu32 *,RAFu32); /* AAPCS64 leaf. */
+extern void RAFneonAdd(RAFu32 *,const RAFu32 *,const RAFu32 *,RAFu32); /* AAPCS64 leaf. */
+#endif
 static void RAFdispatch(const RAFrow *v,RAFu32 *a){ /* No heap, external calls or syscalls. */
     RAFu32 *d=a+v->d;const RAFu32 *s=a+v->s,*t=a+v->t; /* Validated pointers. */
     if(v->op==RAF_MATMUL){ /* Independent traversal of output matrix. */
@@ -41,17 +46,33 @@ static void RAFdispatch(const RAFrow *v,RAFu32 *a){ /* No heap, external calls o
         return; /* Specialization complete. */
     } /* End matmul. */
     if(v->op==RAF_CRC){d[0]=RAFcrcWords(s,v->an);return;} /* Integrity leaf. */
-    for(RAFu32 i=0;i<v->dn;++i){ /* Elementwise dispatcher; future specialization per opcode. */
-        switch(v->op){ /* No external calls. */
-          case RAF_COPY:d[i]=s[i];break; /* Copy. */
-          case RAF_XOR:d[i]=s[i]^t[i];break; /* XOR. */
-          case RAF_ADD:d[i]=s[i]+t[i];break; /* Modular addition. */
-          case RAF_QMUL:d[i]=RAFqmul(s[i],t[i]);break; /* Q16. */
-          case RAF_ROT:d[i]=RAFrotate(s[i],v->arg);break; /* Rotation. */
-          case RAF_TRANSPOSE:d[(i%v->c)*v->r+i/v->c]=s[i];break; /* Transpose. */
-          default:break; /* Unreachable after preflight. */
-        } /* End operation. */
-    } /* End elements. */
+    switch(v->op){ /* Select specialized loop once, not per element. */
+      case RAF_COPY: /* Copy leaf. */
+#if defined(RAF_MATRIX_NEON) && defined(__aarch64__)
+        RAFneonCopy(d,s,v->dn); /* Explicit NEON route. */
+#else
+        for(RAFu32 i=0;i<v->dn;++i)d[i]=s[i]; /* Scalar baseline. */
+#endif
+        break; /* End copy. */
+      case RAF_XOR: /* XOR leaf. */
+#if defined(RAF_MATRIX_NEON) && defined(__aarch64__)
+        RAFneonXor(d,s,t,v->dn); /* Explicit NEON route. */
+#else
+        for(RAFu32 i=0;i<v->dn;++i)d[i]=s[i]^t[i]; /* Scalar baseline. */
+#endif
+        break; /* End XOR. */
+      case RAF_ADD: /* Add leaf. */
+#if defined(RAF_MATRIX_NEON) && defined(__aarch64__)
+        RAFneonAdd(d,s,t,v->dn); /* Explicit NEON route. */
+#else
+        for(RAFu32 i=0;i<v->dn;++i)d[i]=s[i]+t[i]; /* Scalar baseline. */
+#endif
+        break; /* End add. */
+      case RAF_QMUL:for(RAFu32 i=0;i<v->dn;++i)d[i]=RAFqmul(s[i],t[i]);break; /* Q16. */
+      case RAF_ROT:for(RAFu32 i=0;i<v->dn;++i)d[i]=RAFrotate(s[i],v->arg);break; /* Rotation. */
+      case RAF_TRANSPOSE:for(RAFu32 i=0;i<v->dn;++i)d[(i%v->c)*v->r+i/v->c]=s[i];break; /* Transpose. */
+      default:break; /* Unreachable after preflight. */
+    } /* End operation. */
 } /* End dispatch. */
 int RAFexecute(const RAFu32 *p,RAFu32 words,RAFu32 *a,RAFu32 cap){ /* Bounded interpreter. */
     if(!p||!a||!words||words%8||words>0x150||cap>0x100000u)return RAF_ERR_ARGUMENT; /* Envelope. */

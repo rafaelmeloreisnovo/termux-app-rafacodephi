@@ -13,9 +13,32 @@ cc -std=c11 -Wall -Wextra -Werror -O2 -I"$c" "$c/rafmatrix_word.c" "$c/rafmatrix
 "$tmp/c-host" > "$tmp/c.hex"
 cmp "$tmp/java.hex" "$tmp/c.hex"
 echo 'PASS_SCOPED 64/64 words Java/C host, eight operations'
-clang -target aarch64-linux-android21 -march=armv8-a -std=c11 -O2 -Wall -Wextra -Werror -ffreestanding -nostdinc -fno-builtin -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -fPIE -nostdlib -fuse-ld=lld -Wl,-static,-pie,-e,_start,--gc-sections,--build-id=none -Wl,-z,max-page-size=16384 "$c/rafmatrix_word.c" "$c/rafmatrix_engine.c" "$c/rafmatrix_fixture.c" "$c/rafmatrix_entry_arm64.S" -o "$tmp/rafmatrix-aarch64"
-readelf -hW "$tmp/rafmatrix-aarch64" | grep -E 'Machine:.*AArch64'
-readelf -dW "$tmp/rafmatrix-aarch64" > "$tmp/dynamic"
-if grep -q '(NEEDED)' "$tmp/dynamic"; then echo 'FAIL DT_NEEDED'; exit 1; fi
-test -z "$(nm -u "$tmp/rafmatrix-aarch64")"
-echo 'PASS_SCOPED ARM64 ELF cross-link/no DT_NEEDED/no undefined; device NOT_RUN'
+# Separate translation units: scalar comparison cannot be auto-vectorized.
+flags="-target aarch64-linux-android21 -march=armv8-a -O2 -Wall -Wextra -Werror -ffreestanding -nostdinc -fno-builtin -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables -ffunction-sections -fdata-sections -fPIE"
+for unit in word fixture; do
+ clang $flags -std=c11 -fno-vectorize -fno-slp-vectorize -c "$c/rafmatrix_$unit.c" -o "$tmp/$unit.o"
+done
+clang $flags -std=c11 -fno-vectorize -fno-slp-vectorize -c "$c/rafmatrix_engine.c" -o "$tmp/scalar.o"
+clang $flags -std=c11 -fno-vectorize -fno-slp-vectorize -DRAF_MATRIX_NEON=1 -c "$c/rafmatrix_engine.c" -o "$tmp/neon-engine.o"
+clang $flags -c "$c/rafmatrix_entry_arm64.S" -o "$tmp/entry.o"
+clang -target aarch64-linux-android21 -march=armv8-a+simd -c "$c/rafmatrix_neon_arm64.S" -o "$tmp/neon.o"
+for mode in scalar neon; do
+ if [ "$mode" = scalar ]; then
+  objects="$tmp/scalar.o"
+ else
+  objects="$tmp/neon-engine.o $tmp/neon.o"
+ fi
+ clang -target aarch64-linux-android21 -nostdlib -fuse-ld=lld -Wl,-static,-pie,-e,_start,--gc-sections,--build-id=none -Wl,-z,max-page-size=16384 "$tmp/entry.o" "$tmp/word.o" "$tmp/fixture.o" $objects -o "$tmp/rafmatrix-$mode"
+ readelf -hW "$tmp/rafmatrix-$mode" | grep -E 'Machine:.*AArch64'
+ readelf -dW "$tmp/rafmatrix-$mode" > "$tmp/dynamic"
+ if grep -q '(NEEDED)' "$tmp/dynamic"; then echo 'FAIL DT_NEEDED'; exit 1; fi
+ test -z "$(nm -u "$tmp/rafmatrix-$mode")"
+ echo "PASS_SCOPED $mode ARM64 cross-link/no DT_NEEDED/no undefined"
+done
+if command -v qemu-aarch64 >/dev/null 2>&1; then
+ qemu-aarch64 "$tmp/rafmatrix-scalar"
+ qemu-aarch64 "$tmp/rafmatrix-neon"
+ echo 'PASS_SCOPED both guest fixtures under QEMU user mode; physical device NOT_RUN'
+else
+ echo 'QEMU_USER_NOT_AVAILABLE; ARM64 execution NOT_RUN'
+fi

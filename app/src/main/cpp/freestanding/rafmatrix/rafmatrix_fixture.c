@@ -16,5 +16,13 @@ int RAFfixture(RAFu32 *a,RAFu32 cap){ /* Caller-owned test arena. */
     if(a[20]!=a[0]||a[21]||a[22]||a[23]!=a[3])return -12; /* Q16. */
     if(a[28]!=a[0]||a[29]!=a[2]||a[30]!=a[1]||a[31]!=a[3])return -13; /* Transpose. */
     if(a[36]!=RAFcrcWords(a,4))return -14; /* CRC consistency. */
+    /* Tail and vector path: separate small arena, no overlap with pipeline output. */
+    RAFu32 tail[32]; /* Caller-owned local test data, not hot path. */
+    const RAFu32 ops[]={1,0,0,8,1,7,0,0, 2,8,0,16,1,7,0,0, 3,8,0,24,1,7,0,0}; /* Seven words exercise 4+3 lanes. */
+    for(RAFu32 i=0;i<32;++i)tail[i]=0xdeadbeefu; /* Canary and input. */
+    for(RAFu32 i=0;i<7;++i)tail[i]=0xffffffffu-i; /* Wrap-sensitive values. */
+    if(RAFexecute(ops,24,tail,32))return -15; /* Execute. */
+    for(RAFu32 i=0;i<7;++i)if(tail[8+i]!=tail[i]||tail[16+i]!=0||tail[24+i]!=tail[i]+tail[i])return -16; /* Exact results. */
+    if(tail[7]!=0xdeadbeefu||tail[15]!=0xdeadbeefu||tail[23]!=0xdeadbeefu||tail[31]!=0xdeadbeefu)return -17; /* No tail overwrite. */
     return 0; /* Scope: synthetic fixture. */
 } /* End fixture. */
