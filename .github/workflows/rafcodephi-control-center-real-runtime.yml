@@ -22,6 +22,12 @@ on:
       - 'app/src/main/java/com/termux/app/BootstrapWizardSource.java'
       - 'app/src/main/java/com/termux/app/TermuxInstaller.java'
       - 'app/src/main/java/com/termux/app/orchestration/ControlCenter*.java'
+      - 'app/src/main/java/com/termux/app/orchestration/EvidenceZipWriter.java'
+      - 'app/src/main/java/com/termux/app/ElfIdentity.java'
+      - 'tests/EvidenceZipWriterTest.java'
+      - 'tests/ElfIdentityTest.java'
+      - 'tests/test_evidence_zip_writer.sh'
+      - 'tests/test_elf_identity.sh'
       - 'app/src/main/res/xml/root_preferences.xml'
       - 'tests/test_beta_orchestrator_contract.py'
       - 'tests/test_rafcodephi_startup_and_settings_contract.py'
@@ -42,6 +48,12 @@ on:
       - 'app/src/main/java/com/termux/app/BootstrapWizardSource.java'
       - 'app/src/main/java/com/termux/app/TermuxInstaller.java'
       - 'app/src/main/java/com/termux/app/orchestration/ControlCenter*.java'
+      - 'app/src/main/java/com/termux/app/orchestration/EvidenceZipWriter.java'
+      - 'app/src/main/java/com/termux/app/ElfIdentity.java'
+      - 'tests/EvidenceZipWriterTest.java'
+      - 'tests/ElfIdentityTest.java'
+      - 'tests/test_evidence_zip_writer.sh'
+      - 'tests/test_elf_identity.sh'
       - 'app/src/main/res/xml/root_preferences.xml'
       - 'tests/test_beta_orchestrator_contract.py'
       - 'tests/test_rafcodephi_startup_and_settings_contract.py'
@@ -114,6 +126,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          sh tests/test_evidence_zip_writer.sh
+          sh tests/test_elf_identity.sh
           python3 tests/test_rafcodephi_startup_and_settings_contract.py
           python3 tests/test_settings_manifest_activity_contract.py
 

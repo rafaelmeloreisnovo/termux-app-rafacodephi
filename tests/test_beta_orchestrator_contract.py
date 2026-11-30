@@ -171,14 +171,20 @@ def test_control_center_is_single_operator_surface_with_repair_run_all_vectra_an
 def test_control_center_export_is_evidence_scoped_not_an_arbitrary_home_backup() -> None:
     bundle = read("app/src/main/java/com/termux/app/orchestration/ControlCenterEvidenceBundle.java")
     snapshot = read("app/src/main/java/com/termux/app/orchestration/ControlCenterSnapshot.java")
+    writer = read("app/src/main/java/com/termux/app/orchestration/EvidenceZipWriter.java")
 
     for token in [
-        "rafcodephi.control-center-export/v1", "bootstrap-readiness.txt", "runtime-vectra-snapshot.txt",
+        "rafcodephi.control-center-export/v2", "bootstrap-readiness.txt", "runtime-vectra-snapshot.txt",
         "latest-orchestrator-receipt.json", 'new File(context.getFilesDir(), "rafcodephi-beta-orchestrator")',
         'context.getExternalFilesDir("beta-evidence")', "unrelated_termux_home_files=NOT_EXPORTED",
-        "evidence_path_escape", "unsafe_zip_entry", "export_authority=copy_only", "claim_allowed_release=false",
+        "export_authority=copy_only", "claim_allowed_release=false",
     ]:
         assert token in bundle
+
+    for token in ["unsafe_zip_entry", "evidence_symlink_rejected", "evidence_root_symlink_rejected",
+                  "evidence_directory_unreadable", "duplicate_or_limit_zip_entry", "SHA256SUMS.tsv",
+                  'MessageDigest.getInstance("SHA-256")', "evidence_source_changed"]:
+        assert token in writer
 
     for token in [
         'String[] tools = {"sh", "pkg", "apt", "apt-get", "dpkg", "bash", "busybox", "proot"}',
