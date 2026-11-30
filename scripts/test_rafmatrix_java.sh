@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 src=app/src/main/java/com/termux/app/rafmatrix
-javac --release 8 -Xlint:all -Werror -d "$tmp" "$src"/*.java tests/rafmatrix/RAFMatrixSelftest.java
+javac --release 8 -Xlint:all,-options -Werror -d "$tmp" "$src"/*.java tests/rafmatrix/RAFMatrixSelftest.java
 java -cp "$tmp" RAFMatrixSelftest
 for cls in RAFMatrixABI RAFMatrixWord RAFMatrixBounds RAFMatrixCRC RAFMatrixKernels RAFMatrixEngine; do
  javap -p -c -classpath "$tmp" "com.termux.app.rafmatrix.$cls" > "$tmp/$cls.bytecode"
