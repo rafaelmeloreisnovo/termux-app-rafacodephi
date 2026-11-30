@@ -76,17 +76,7 @@ verify-freestanding:
 	@echo 'FREESTANDING_SOURCE_POLICY=PASS'
 
 verify-elf: bootstrap
-	@set -eu; \
-	for f in $(BIN_DIR)/aarch64/raf-bootstrap-ninja $(BIN_DIR)/arm/raf-bootstrap-ninja; do \
-		echo "[ELF] $$f"; \
-		$(READELF) -hW "$$f" | grep -Eq 'Machine:[[:space:]]+(AArch64|ARM)'; \
-		if $(READELF) -dW "$$f" 2>/dev/null | grep -q '(NEEDED)'; then \
-			echo "ERROR: DT_NEEDED present in $$f" >&2; exit 1; \
-		fi; \
-		undef="$$( $(NM) -u "$$f" 2>/dev/null || true )"; \
-		if [ -n "$$undef" ]; then echo "ERROR: undefined symbols in $$f: $$undef" >&2; exit 1; fi; \
-	done
-	@echo 'FREESTANDING_DUAL_ARM_ELF=PASS'
+	@sh scripts/verify_bootstrap_controller_elf.sh "$(READELF)" "$(NM)" "$(BIN_DIR)"
 
 size-report: bootstrap
 	@wc -c $(BIN_DIR)/aarch64/raf-bootstrap-ninja $(BIN_DIR)/arm/raf-bootstrap-ninja
@@ -101,3 +91,13 @@ help:
 	@echo '  make -f Makefile.freestanding bootstrap-arm'
 	@echo '  make -f Makefile.freestanding verify-freestanding'
 	@echo '  make -f Makefile.freestanding verify-elf'
+
+# Optional native Ninja backend. Make remains the single source of flags/sources.
+NINJA ?= ninja
+NINJA_JOBS ?= 2
+NINJA_BUILD_DIR := build/freestanding-ninja
+NINJA_BIN_DIR := bin/freestanding-ninja
+
+.PHONY: bootstrap-ninja
+bootstrap-ninja:
+	@sh scripts/build_bootstrap_ninja.sh "$(NINJA)" "$(NINJA_JOBS)" "$(CC)" "$(READELF)" "$(NM)" "$(COMMON_CFLAGS)" "$(COMMON_LDFLAGS)" "$(TARGET_aarch64)" "$(TARGET_arm)" "$(NINJA_BUILD_DIR)" "$(NINJA_BIN_DIR)" $(BOOTSTRAP_C) $(BOOTSTRAP_S)
