@@ -155,12 +155,44 @@ def verify(path):
             "device_runtime": "TOKEN_VAZIO_NOT_RUN", "performance": "TOKEN_VAZIO_PERFORMANCE_UNMEASURED"}
 
 
+def artifact_paths(requested, expected_tag=""):
+    """Resolve the same AGP output matrix as the bootstrap payload verifier."""
+    if not requested.exists() and requested.parent.name == "apk" and requested.name in ("debug", "release"):
+        if __package__:
+            from .verify_apk_bootstrap_payload import discover_packaged_apk_directory
+        else:
+            from verify_apk_bootstrap_payload import discover_packaged_apk_directory
+        requested = discover_packaged_apk_directory(requested, expected_tag)
+    if not requested.is_dir():
+        require(requested.is_file(), "artifact missing: " + str(requested))
+        return [requested]
+    metadata = requested / "output-metadata.json"
+    if not metadata.is_file():
+        # Retain support for explicit directories of manually supplied APKs.
+        return sorted(requested.glob("*.apk"))
+    data = json.loads(metadata.read_text(encoding="utf-8"))
+    names = [entry["outputFile"] for entry in data["elements"]]
+    require(bool(names) and len(names) == len(set(names)), "empty/duplicate APK metadata")
+    require(all(Path(name).name == name and name.endswith(".apk") for name in names),
+            "unsafe APK metadata output path")
+    require(not expected_tag or all(name.startswith("termux-app_" + expected_tag + "_") for name in names),
+            "stale APK version tag")
+    paths = [requested / name for name in names]
+    require(all(path.is_file() and path.stat().st_size > 0 for path in paths),
+            "metadata references missing/empty APK")
+    return paths
+
+
 if __name__ == "__main__":
+    import os
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", nargs="+", type=Path)
     args = parser.parse_args()
-    paths = []
-    for path in args.artifacts:
-        paths.extend(sorted(path.glob("*.apk")) if path.is_dir() else [path])
-    require(bool(paths), "no artifacts")
-    print(json.dumps([verify(p) for p in paths], indent=2))
+    try:
+        paths = []
+        for path in args.artifacts:
+            paths.extend(artifact_paths(path, os.environ.get("TERMUX_APK_VERSION_TAG", "")))
+        require(bool(paths), "no artifacts")
+        print(json.dumps([verify(p) for p in paths], indent=2))
+    except (ValueError, KeyError, OSError, zipfile.BadZipFile) as error:
+        raise SystemExit(str(error))
