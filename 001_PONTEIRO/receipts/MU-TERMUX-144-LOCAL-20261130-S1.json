@@ -1,0 +1,20 @@
+{
+  "schema": "rafcodephi.local-source-evidence/v1",
+  "scope": "host Java fixtures only",
+  "parent": "f665b17063379d679401d9683879472d700e5c55",
+  "source_blobs": {
+    "app/src/main/java/com/termux/app/orchestration/EvidenceZipWriter.java": "82dd30cf27cb4282bf36d265d7b29f47d9c23b4d",
+    "tests/EvidenceZipWriterTest.java": "39a53a8710ec13e344c100e40ff0c529f815f7f8",
+    "app/src/main/java/com/termux/app/ElfIdentity.java": "2ed525a52e130175bde8697db3e9719109a751ce",
+    "tests/ElfIdentityTest.java": "3bd47855e09eac28e537d4dc7b07fc5d0eef952a"
+  },
+  "host_results": {
+    "zip": "PASS_SCOPED 6 case categories",
+    "elf": "PASS_SCOPED 9 cases"
+  },
+  "method": "javac --release 8; java test main; git hash-object; exact blob match required",
+  "app_compile": "NOT_RUN",
+  "device": "NOT_RUN",
+  "claim_allowed": false,
+  "rollback": "retain master; revert candidate after review if needed"
+}

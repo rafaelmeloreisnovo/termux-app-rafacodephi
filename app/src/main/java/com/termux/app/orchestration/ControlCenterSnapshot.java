@@ -4,6 +4,11 @@ import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.os.Build;
+import android.system.Os;
+import android.system.OsConstants;
+import com.termux.app.ElfIdentity;
+import com.termux.app.BootstrapReadinessGate;
+import com.termux.shared.termux.TermuxRuntimePaths;
 
 import org.json.JSONObject;
 
@@ -19,16 +24,32 @@ public final class ControlCenterSnapshot {
     private ControlCenterSnapshot() {}
 
     public static String render(Context context) {
-        File prefix = new File(context.getFilesDir(), "usr");
+        TermuxRuntimePaths.init(context);
+        File prefix = TermuxRuntimePaths.prefixDir();
         StringBuilder out = new StringBuilder();
         out.append("RAFCODEPHI_CONTROL_CENTER_SNAPSHOT_V1\n");
         out.append("package=").append(context.getPackageName()).append('\n');
         out.append("supported_abis=").append(Arrays.toString(Build.SUPPORTED_ABIS)).append('\n');
         out.append("runtime_prefix=").append(prefix.getAbsolutePath()).append('\n');
+        out.append("android_api=").append(Build.VERSION.SDK_INT).append('\n');
+        out.append("android_release=").append(safe(Build.VERSION.RELEASE)).append('\n');
+        out.append("process_64bit=").append(Build.VERSION.SDK_INT >= 23 ?
+            String.valueOf(android.os.Process.is64Bit()) : "TOKEN_VAZIO_API_LT_23").append('\n');
+        try {
+            long page = Os.sysconf(OsConstants._SC_PAGESIZE);
+            out.append("page_size_bytes=").append(page > 0 ? String.valueOf(page) : "TOKEN_VAZIO").append('\n');
+        } catch (Exception error) {
+            out.append("page_size_bytes=TOKEN_VAZIO\n");
+        }
+        out.append("cpu_available_processors=").append(Runtime.getRuntime().availableProcessors()).append('\n');
+        out.append("prefix_layout_canonical=").append(TermuxRuntimePaths.isCanonicalLayout()).append('\n');
+        out.append("expected_namespace=com.termux.rafacodephi\n");
+        out.append("namespace_matches=").append("com.termux.rafacodephi".equals(context.getPackageName())).append('\n');
         out.append("\n[PACKAGE_RUNTIME]\n");
 
         String[] tools = {"sh", "pkg", "apt", "apt-get", "dpkg", "bash", "busybox", "proot"};
-        boolean realRuntime = true;
+        boolean realRuntime = "com.termux.rafacodephi".equals(context.getPackageName())
+            && TermuxRuntimePaths.isCanonicalLayout() && BootstrapReadinessGate.evaluate(context).isPass();
         for (String tool : tools) {
             File file = new File(prefix, "bin/" + tool);
             boolean present = file.isFile();
@@ -76,6 +97,14 @@ public final class ControlCenterSnapshot {
         } else {
             realRuntime = false;
         }
+        out.append("\n[OPTIONAL_TOOL_PRESENCE_NOT_EXECUTION]\n");
+        for (String tool : new String[]{"gzip","bzip2","xz","zstd","zip","unzip","tar","tree","find","getconf",
+            "file","readelf","xxhsum","openssl","curl","wget","gpgv","termux-am","dash","ninja","make","patch","diff","git","strace",
+            "clang","ld.lld","llvm-ar","cmake","meson","python","pip","java","node","rustc","adb","gdb","qemu-aarch64","qemu-arm","qemu-system-aarch64","qemu-system-arm","sqlite3","jq","rg"}) {
+            File f = new File(prefix, "bin/" + tool);
+            out.append(tool).append('=').append(f.isFile() && f.canExecute() ? "OBSERVED_EXECUTABLE_PATH" : "UNAVAILABLE").append('\n');
+        }
+        out.append("apt_signature_verified=TOKEN_VAZIO_NOT_EXECUTED\n");
         out.append("bootstrap_profile=").append(profileState).append('\n');
         out.append("package_repo_runtime_state=").append(repoState).append('\n');
         out.append("apt_repository_url=").append(repoUrl).append('\n');
@@ -112,14 +141,10 @@ public final class ControlCenterSnapshot {
     }
 
     private static boolean isElf(File file) {
-        try (FileInputStream in = new FileInputStream(file)) {
-            byte[] magic = new byte[4];
-            return in.read(magic) == 4
-                && magic[0] == 0x7f && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F';
-        } catch (Throwable ignored) {
-            return false;
-        }
+        String[] abis = Build.SUPPORTED_ABIS;
+        return abis != null && abis.length > 0 && ElfIdentity.matches(file, abis[0]);
     }
+
 
     private static boolean hasRegularFile(File dir) {
         if (!dir.isDirectory()) return false;

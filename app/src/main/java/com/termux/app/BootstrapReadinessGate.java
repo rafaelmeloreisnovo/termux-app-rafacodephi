@@ -252,6 +252,11 @@ public final class BootstrapReadinessGate {
                 }
             }
 
+            if ("rafcodephi.apt-bootstrap-ninja/v1".equals(profile.optString("build_tools_contract"))) {
+                File ninja = new File(bin, "ninja");
+                require(ninja.isFile() && ninja.canExecute() && isElf(ninja), "real_ninja_wrong_abi_or_missing", violations);
+            }
+
             File dpkgStatus = new File(prefix, "var/lib/dpkg/status");
             require(dpkgStatus.isFile() && dpkgStatus.canRead() && dpkgStatus.length() > 0L,
                 "dpkg_status_missing_or_empty", violations);
@@ -278,20 +283,10 @@ public final class BootstrapReadinessGate {
     }
 
     private static boolean isElf(File file) {
-        try (FileInputStream input = new FileInputStream(file)) {
-            byte[] magic = new byte[4];
-            int offset = 0;
-            while (offset < magic.length) {
-                int read = input.read(magic, offset, magic.length - offset);
-                if (read < 0) return false;
-                if (read == 0) continue;
-                offset += read;
-            }
-            return (magic[0] & 0xff) == 0x7f && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F';
-        } catch (Throwable ignored) {
-            return false;
-        }
+        String[] abis = Build.SUPPORTED_ABIS;
+        return abis != null && abis.length > 0 && ElfIdentity.matches(file, abis[0]);
     }
+
 
     private static void require(boolean condition, String violation, List<String> violations) {
         if (!condition) violations.add(violation);
