@@ -451,7 +451,8 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (orchestrator.isRunning()) orchestrator.cancelAfterCurrentAtomicStage();
+        // RAF: Activity destruction/rotation is not operator cancellation.
+        // Explicit STOP retains process-wide cancellation authority.
         super.onDestroy();
     }
 

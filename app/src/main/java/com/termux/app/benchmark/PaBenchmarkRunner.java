@@ -6,21 +6,15 @@ import android.os.SystemClock;
 
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 
 /** One physical PA ELF execution with bounded stdout and pre/post environment observations. */
 public final class PaBenchmarkRunner {
 
     private static final int STDOUT_CAPTURE_LIMIT = 64 * 1024;
     private static final long PROCESS_TIMEOUT_MS = 60_000L;
-    private static final long PROCESS_POLL_MS = 25L;
-    private static final long READER_JOIN_MS = 2_000L;
+    private static final RAFProcessGuard RAF_GUARD = new RAFProcessGuard();
 
     private PaBenchmarkRunner() {}
 
@@ -28,7 +22,7 @@ public final class PaBenchmarkRunner {
         return runOnce(context, "", -1, 0);
     }
 
-    public static Result runOnce(Context context, String seriesId, int seriesIndex, int seriesTargetN) {
+    public static synchronized Result runOnce(Context context, String seriesId, int seriesIndex, int seriesTargetN) {
         File elf = null;
         String linker = null;
         String stdout = "";
@@ -43,99 +37,19 @@ public final class PaBenchmarkRunner {
         File receiptFile = null;
         JSONObject persisted = null;
 
-        Process process = null;
-        InputStream processOutput = null;
-        Thread reader = null;
-        ByteArrayOutputStream captured = new ByteArrayOutputStream(4096);
-        AtomicLong observed = new AtomicLong(0L);
-        AtomicBoolean truncated = new AtomicBoolean(false);
-        AtomicReference<Throwable> readerError = new AtomicReference<>(null);
-
         try {
             elf = new File(context.getApplicationInfo().nativeLibraryDir, "libraf_pa_core.so");
-            if (!elf.isFile()) throw new IllegalStateException("ELF missing: " + elf);
-
+            if (!elf.isFile()) throw new IllegalStateException("ELF missing");
             linker = selectLinker();
             if (linker == null) throw new IllegalStateException("Android linker unavailable");
-
-            process = new ProcessBuilder(linker, elf.getAbsolutePath())
-                .redirectErrorStream(true)
-                .start();
-
-            processOutput = process.getInputStream();
-            final InputStream readerStream = processOutput;
-            reader = new Thread(() -> {
-                try (InputStream stream = readerStream) {
-                    byte[] buffer = new byte[1024];
-                    int read;
-                    while ((read = stream.read(buffer)) >= 0) {
-                        if (read == 0) continue;
-                        long previous = observed.getAndAdd(read);
-                        int remaining = (int) Math.max(0L, STDOUT_CAPTURE_LIMIT - previous);
-                        int accepted = Math.min(read, remaining);
-                        if (accepted > 0) {
-                            synchronized (captured) {
-                                captured.write(buffer, 0, accepted);
-                            }
-                        }
-                        if (accepted < read || previous + read > STDOUT_CAPTURE_LIMIT) truncated.set(true);
-                    }
-                } catch (Throwable error) {
-                    readerError.compareAndSet(null, error);
-                }
-            }, "pa-elf-stdout");
-            reader.start();
-
-            long deadline = startMs + PROCESS_TIMEOUT_MS;
-            boolean finished = false;
-            while (SystemClock.elapsedRealtime() < deadline) {
-                try {
-                    exit = process.exitValue();
-                    finished = true;
-                    break;
-                } catch (IllegalThreadStateException stillRunning) {
-                    Thread.sleep(PROCESS_POLL_MS);
-                }
-            }
-
-            if (!finished) {
-                timedOut = true;
-                process.destroy();
-                try {
-                    if (processOutput != null) processOutput.close();
-                } catch (Throwable ignored) {
-                }
-            }
-
-            if (reader != null) {
-                reader.join(READER_JOIN_MS);
-                if (reader.isAlive()) {
-                    truncated.set(true);
-                    reader.interrupt();
-                }
-            }
-
-            Throwable streamFailure = readerError.get();
-            if (streamFailure != null && !timedOut) {
-                executionError = new IllegalStateException("stdout capture failed", streamFailure);
-            }
-
-            synchronized (captured) {
-                stdout = new String(captured.toByteArray(), StandardCharsets.US_ASCII);
-            }
-            stdoutObservedBytes = observed.get();
-            stdoutTruncated = truncated.get();
-        } catch (Throwable error) {
-            executionError = error;
-            try {
-                if (process != null) process.destroy();
-            } catch (Throwable ignored) {
-            }
-            synchronized (captured) {
-                stdout = new String(captured.toByteArray(), StandardCharsets.US_ASCII);
-            }
-            stdoutObservedBytes = observed.get();
-            stdoutTruncated = truncated.get();
+            RAFProcessGuard.RAFResult result = RAF_GUARD.RAFrun(
+                new ProcessBuilder(linker, elf.getAbsolutePath()), STDOUT_CAPTURE_LIMIT,
+                PROCESS_TIMEOUT_MS, Build.VERSION.SDK_INT >= 26);
+            exit=result.exit; timedOut=result.timeout; executionError=result.error;
+            stdoutTruncated=result.truncated; stdoutObservedBytes=result.observed;
+            stdout=new String(result.bytes, 0, result.length, StandardCharsets.US_ASCII);
+        } catch (Exception error) {
+            executionError=error;
         } finally {
             environmentAfter = BenchmarkEnvironmentSnapshot.capture(context);
         }
@@ -146,8 +60,9 @@ public final class PaBenchmarkRunner {
             receiptFile = PaBenchmarkReceipt.recordExecution(
                 context, elf, linker, exit, stdout, executionError, timedOut,
                 stdoutTruncated, stdoutObservedBytes, wallTimeMs,
-                environmentBefore, environmentAfter, seriesId, seriesIndex, seriesTargetN);
-            persisted = PaBenchmarkReceipt.read(context);
+                environmentBefore, environmentAfter, seriesId, seriesIndex, seriesTargetN, true);
+            persisted = PaBenchmarkReceipt.readHistoryFile(receiptFile);
+            if (persisted == null) throw new IllegalStateException("RAF_EXACT_RECEIPT_READBACK_FAILED");
         } catch (Throwable error) {
             receiptError = error;
         }
@@ -214,11 +129,11 @@ public final class PaBenchmarkRunner {
         }
 
         public boolean runtimePass() {
-            return receipt != null && receipt.optBoolean("claim_allowed_runtime_execution", false);
+            return executionError == null && receiptError == null && !timedOut && !stdoutTruncated && exitCode == 0 && receipt != null && receipt.optBoolean("claim_allowed_runtime_execution", false);
         }
 
         public boolean timingPass() {
-            return receipt != null && receipt.optBoolean("claim_allowed_timing_measurement", false);
+            return runtimePass() && receipt.optBoolean("claim_allowed_timing_measurement", false);
         }
 
         public String evidenceState() {
