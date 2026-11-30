@@ -8,7 +8,7 @@ ninja=$1 jobs=$2 cc=$3 readelf=$4 nm=$5 cflags=$6 ldflags=$7 a64=$8 arm=$9
 shift 9
 build=$1 bin=$2
 shift 2
-case "$jobs" in ''|0|*[!0-9]*) echo 'invalid NINJA_JOBS' >&2; exit 64;; esac
+case "$jobs" in ''|0*|*[!0-9]*) echo 'invalid NINJA_JOBS' >&2; exit 64;; esac
 # Restrict Ninja manifest tokens to a safe literal alphabet; no eval or expansion.
 valid() {
     case "$1" in ''|*[!a-zA-Z0-9_./=,+:\ -]*) echo 'unsupported build token' >&2; exit 64;; esac

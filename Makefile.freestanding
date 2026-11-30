@@ -91,6 +91,7 @@ help:
 	@echo '  make -f Makefile.freestanding bootstrap-arm'
 	@echo '  make -f Makefile.freestanding verify-freestanding'
 	@echo '  make -f Makefile.freestanding verify-elf'
+	@echo '  make -f Makefile.freestanding bootstrap-ninja'
 
 # Optional native Ninja backend. Make remains the single source of flags/sources.
 NINJA ?= ninja
