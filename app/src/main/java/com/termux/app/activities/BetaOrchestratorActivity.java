@@ -100,6 +100,18 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
         runtimeStatus = selectableText();
         root.addView(runtimeStatus);
 
+        // RAFMatrix: biblioteca autoral GPL-3.0-only (COPYING), fixture Java puro.
+        root.addView(sectionTitle("RAFMatrix · Java puro / matriz de operações"));
+        addButton(root, "RAFMatrix · Testar 8 operações (Java/ART)", v -> {
+            if (orchestrator.isRunning() || repairInProgress) {
+                append("RAFMatrix=BLOCKED single-flight\n");
+                return;
+            }
+            int result = com.termux.app.rafmatrix.RAFMatrixFixture.RAFselftest();
+            append("RAFMatrix=" + (result == 0 ? "PASS_SCOPED fixture" : "FAIL code=" + result)
+                + "\nbackend=JAVA_ART; benchmark=NOT_MEASURED; claim_allowed=false\n");
+        });
+
         TextView pipelineTitle = sectionTitle("Run Selected Pipeline");
         root.addView(pipelineTitle);
 
