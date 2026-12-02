@@ -18,6 +18,7 @@ ACTIVE_ROUTES = (
     ROOT / ".github/workflows/rafcodephi-v1-termux-packages.yml",
     ROOT / ".github/workflows/rafcodephi-control-center-real-runtime.yml",
     ROOT / ".github/workflows/beta-build-libllvm18-unblock.yml",
+    ROOT / ".github/workflows/freestanding-enterprise-closure.yml",
 )
 
 
@@ -94,6 +95,12 @@ def main() -> int:
     assert "resolve_termux_packages_pin.py" in beta
     assert "bcb1dfec1ecc72cd3acee80b5bf3706cead4849c" not in beta
     assert "TERMUX_PACKAGES_RAF_REQUIRE_PINNED: 'true'" in beta
+    enterprise = (ROOT / ".github/workflows/freestanding-enterprise-closure.yml").read_text()
+    assert "TERMUX_PACKAGES_RAF_CHANNEL: canonical" in enterprise
+    assert "resolve_termux_packages_pin.py" in enterprise
+    assert "TERMUX_PACKAGES_RAF_REQUIRE_PINNED: 'true'" in enterprise
+    assert "python3 tests/test_termux_packages_active_route_semantics.py" in enterprise
+    assert "bash ./scripts/build-rafcodephi-real-bootstrap.sh --architectures arm,aarch64" in control
 
     print(
         "PASS: active Termux routes resolve semantic pin channels; historical/candidate magic SHAs are excluded from executable surfaces; candidate disabled fail-closed; canonical now follows merged producer"

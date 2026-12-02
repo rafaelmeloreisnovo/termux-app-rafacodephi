@@ -58,8 +58,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # PR proof consumes the immutable candidate; default builds stay on merged main.
-  TERMUX_PACKAGES_RAF_CHANNEL: ${{ github.event_name == 'pull_request' && 'candidate' || 'canonical' }}
+  # Automatic app builds use the contract's merged producer; the inactive preview stays blocked.
+  TERMUX_PACKAGES_RAF_CHANNEL: canonical
   TERMUX_PACKAGES_RAF_REQUIRE_PINNED: 'true'
   CLAIM_ALLOWED: 'false'
   PHYSICAL_ANDROID: 'TOKEN_VAZIO'
@@ -86,6 +86,7 @@ jobs:
             tests.test_inject_freestanding_gate_manifest \
             tests.test_raf_bootstrap_profile \
             tests.test_rafcodephi_relative_symlinks -v
+          python3 tests/test_termux_packages_active_route_semantics.py
           /bin/sh -n scripts/device_promote_freestanding_runtime.sh
           python3 -m json.tool \
             docs/contracts/raf.freestanding-runtime-evidence.v1.schema.json >/dev/null
