@@ -41,7 +41,7 @@ def main() -> int:
     canonical = doc["channels"]["canonical"]
     candidate = doc["channels"]["candidate"]
     assert canonical["state"] == "MERGED_BASELINE"
-    assert canonical["commit"] == "aff0d7b127350f2c1c8b8121f1d0bac530996e7a"
+    assert canonical["commit"] == "6ce1684366a3e6b2e8e023a660071b26b2288961"
     assert candidate["state"] == "BLOCKED_NO_ACTIVE_UNMERGED_CANDIDATE"
     assert candidate["promotion_target"] == "canonical"
     assert canonical["commit"] != candidate["commit"]
@@ -52,8 +52,8 @@ def main() -> int:
     }
     assert candidate["commit"] == "TOKEN_VAZIO"
     assert 174 in merged_history
-    assert canonical["source_lineage_prs"] == [174, 179, 183, 184, 196, 175, 195]
-    assert any(entry.get("merged_pr") == 195 and entry.get("merge_commit") == canonical["commit"]
+    assert canonical["source_lineage_prs"] == [174, 179, 183, 184, 196, 175, 195, 198]
+    assert any(entry.get("merged_pr") == 198 and entry.get("merge_commit") == canonical["commit"]
                for entry in doc["pin_history"])
     assert canonical["build_gate"] == "BLOCKED_MAIN_EXACT_SHA_APK_AND_SIGNED_APT_NOT_PROVEN"
     assert 183 in merged_history

@@ -10,11 +10,11 @@
   ],
   "channels": {
     "canonical": {
-      "commit": "aff0d7b127350f2c1c8b8121f1d0bac530996e7a",
+      "commit": "6ce1684366a3e6b2e8e023a660071b26b2288961",
       "branch": "main",
       "state": "MERGED_BASELINE",
-      "previous_commit": "7a96fb224de59f32e9e3e3c40a8235e9a5a3c8d9",
-      "source_scope": "Merged producer #195: NDK29 pin, BusyBox same-SHA fallback, bounded Maven 429 retry. Historical candidate dual-ABI bootstrap and RMR CI passed; QEMU ARM32 host-width blocked, exact merged SHA APK and signed APT not proven.",
+      "previous_commit": "aff0d7b127350f2c1c8b8121f1d0bac530996e7a",
+      "source_scope": "Merged producer PR198: bounded Maven retry, refresh and retained logs, fail-closed tee. Eight PR workflow successes; exact merged SHA APK and signed APT not proven.",
       "source_lineage_prs": [
         174,
         179,
@@ -22,7 +22,8 @@
         184,
         196,
         175,
-        195
+        195,
+        198
       ],
       "build_gate": "BLOCKED_MAIN_EXACT_SHA_APK_AND_SIGNED_APT_NOT_PROVEN",
       "claim_allowed": false,
@@ -223,6 +224,34 @@
       "merged_pr": 195,
       "merged_head_sha": "28c8873069582511497acf52ee72e66478641a18",
       "merge_commit": "aff0d7b127350f2c1c8b8121f1d0bac530996e7a"
+    },
+    {
+      "channel": "canonical",
+      "value": {
+        "commit": "aff0d7b127350f2c1c8b8121f1d0bac530996e7a",
+        "branch": "main",
+        "state": "MERGED_BASELINE",
+        "previous_commit": "7a96fb224de59f32e9e3e3c40a8235e9a5a3c8d9",
+        "source_scope": "Merged producer #195: NDK29 pin, BusyBox same-SHA fallback, bounded Maven 429 retry. Historical candidate dual-ABI bootstrap and RMR CI passed; QEMU ARM32 host-width blocked, exact merged SHA APK and signed APT not proven.",
+        "source_lineage_prs": [
+          174,
+          179,
+          183,
+          184,
+          196,
+          175,
+          195
+        ],
+        "build_gate": "BLOCKED_MAIN_EXACT_SHA_APK_AND_SIGNED_APT_NOT_PROVEN",
+        "claim_allowed": false,
+        "physical_android": "TOKEN_VAZIO"
+      },
+      "superseded_on": "2026-12-02",
+      "reason": "Producer PR198 merged after eight successful PR workflows; exact merged SHA consumer build and device evidence pending",
+      "event": "SUPERSEDED_AFTER_MERGE",
+      "merged_pr": 198,
+      "merged_head_sha": "57a45cad754748f9be902560a1a50e6bfaad5b6e",
+      "merge_commit": "6ce1684366a3e6b2e8e023a660071b26b2288961"
     }
   ]
 }
