@@ -1,0 +1,28 @@
+{
+  "schema": "rafaelia.provider_ruleset_external_witness/v2",
+  "repository": "rafaelmeloreisnovo/termux-app-rafacodephi",
+  "scope": "always_bypass_actors",
+  "observation_source": "GitHub settings UI readback plus GitHub Actions live ruleset observation",
+  "observed_at": "2026-12-02T01:10:25Z",
+  "source_ref": "https://github.com/rafaelmeloreisnovo/termux-app-rafacodephi/settings/rules/21908888",
+  "binding": {
+    "ruleset_id": 21908888,
+    "ruleset_name": "1",
+    "ruleset_updated_at": "2026-12-02T01:04:00.520Z",
+    "enforcement": "active",
+    "ref_condition": "~DEFAULT_BRANCH"
+  },
+  "observed": {
+    "always_bypass_actors": [],
+    "current_user_can_bypass": "never"
+  },
+  "claim_allowed": false,
+  "invariants": [
+    "WITNESS != LIVE_PROVIDER_STATE",
+    "WITNESS_VALID_ONLY_WHILE_RULESET_ID_AND_UPDATED_AT_MATCH",
+    "EMPTY_BYPASS_LIST_WAS_READ_BACK_IN_PROVIDER_UI",
+    "STALE_WITNESS = TOKEN_VAZIO",
+    "TOKEN_VAZIO != PASS"
+  ],
+  "supersedes": "governance/provider/PROVIDER_RULESET_EXTERNAL_WITNESS_20260926.v2.json"
+}
