@@ -54,6 +54,8 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
     private Button cancel;
     private Button openWizard;
     private Button openVectra;
+    private Button rafOpenSystemAudit;
+    private Button rafOpenIndustrialDiagnostics;
     private Button refresh;
     private Button exportAll;
     private boolean repairInProgress;
@@ -99,6 +101,18 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
         root.addView(runtimeTitle);
         runtimeStatus = selectableText();
         root.addView(runtimeStatus);
+
+        // RAFMatrix: biblioteca autoral GPL-3.0-only (COPYING), fixture Java puro.
+        root.addView(sectionTitle("RAFMatrix · Java puro / matriz de operações"));
+        addButton(root, "RAFMatrix · Testar 8 operações (Java/ART)", v -> {
+            if (orchestrator.isRunning() || repairInProgress) {
+                append("RAFMatrix=BLOCKED single-flight\n");
+                return;
+            }
+            int result = com.termux.app.rafmatrix.RAFMatrixFixture.RAFselftest();
+            append("RAFMatrix=" + (result == 0 ? "PASS_SCOPED fixture" : "FAIL code=" + result)
+                + "\nbackend=JAVA_ART; benchmark=NOT_MEASURED; claim_allowed=false\n");
+        });
 
         TextView pipelineTitle = sectionTitle("Run Selected Pipeline");
         root.addView(pipelineTitle);
@@ -153,6 +167,15 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
             startActivity(new Intent(this, Android15WizardActivity.class)));
         openVectra = addButton(root, "OPEN FULL VECTRA DETAILS", v ->
             startActivity(new Intent(this, VectraRuntimeActivity.class)));
+
+        // RAF: existing expert routes remain inside the unified operator.
+        rafOpenSystemAudit = addButton(root, "Silício · Auditoria do sistema", v ->
+            startActivity(new Intent(this, SystemAuditActivity.class)));
+        rafOpenIndustrialDiagnostics = addButton(root, "Benchmark · Diagnóstico industrial", v -> {
+            Intent intent = new Intent(this, SystemAuditActivity.class);
+            intent.putExtra(SystemAuditActivity.EXTRA_FOCUS_INDUSTRIAL_DIAGNOSTICS, true);
+            startActivity(intent);
+        });
 
         TextView resultTitle = sectionTitle("Execution / Receipt Log");
         root.addView(resultTitle);
@@ -418,6 +441,8 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
         runFull.setEnabled(!running);
         openWizard.setEnabled(!running);
         openVectra.setEnabled(!running);
+        rafOpenSystemAudit.setEnabled(!running);
+        rafOpenIndustrialDiagnostics.setEnabled(!running);
         exportAll.setEnabled(!running);
         refresh.setEnabled(true);
         cancel.setEnabled(orchestrator.isRunning() || repairInProgress);
@@ -439,7 +464,8 @@ public class BetaOrchestratorActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (orchestrator.isRunning()) orchestrator.cancelAfterCurrentAtomicStage();
+        // RAF: Activity destruction/rotation is not operator cancellation.
+        // Explicit STOP retains process-wide cancellation authority.
         super.onDestroy();
     }
 

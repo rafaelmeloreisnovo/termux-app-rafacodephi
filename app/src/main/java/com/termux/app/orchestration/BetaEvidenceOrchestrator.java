@@ -17,7 +17,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * One-button orchestration layer for the first RAFCODEΦ beta evidence cycle.
@@ -39,24 +39,34 @@ public final class BetaEvidenceOrchestrator {
     public static final String LATEST_FILE = "latest.json";
     private static final int RECEIPT_READ_LIMIT = 1024 * 1024;
 
-    private static final AtomicBoolean PROCESS_RUNNING = new AtomicBoolean(false);
-    private static final AtomicBoolean PROCESS_CANCEL_REQUESTED = new AtomicBoolean(false);
+    // RAF single-state lease: idle=0, active=1, cancel-requested=2.
+    private static final AtomicInteger RAF_PROCESS_STATE = new AtomicInteger(0);
 
     public boolean executeAsync(Context context, Plan plan, Listener listener) {
         if (context == null || plan == null || !plan.hasSelectedAction()) return false;
-        if (!PROCESS_RUNNING.compareAndSet(false, true)) return false;
-        PROCESS_CANCEL_REQUESTED.set(false);
-        Context appContext = context.getApplicationContext();
-        new Thread(() -> execute(appContext, plan, listener), "rafcodephi-beta-orchestrator").start();
-        return true;
+        if (!RAF_PROCESS_STATE.compareAndSet(0, 1)) return false;
+        try {
+            Context appContext = context.getApplicationContext();
+            new Thread(() -> {
+                try { execute(appContext, plan, listener); }
+                finally { RAF_PROCESS_STATE.set(0); }
+            }, "rafcodephi-beta-orchestrator").start();
+            return true;
+        } catch (RuntimeException error) {
+            RAF_PROCESS_STATE.set(0);
+            return false;
+        } catch (Error error) {
+            RAF_PROCESS_STATE.set(0);
+            throw error;
+        }
     }
 
     public void cancelAfterCurrentAtomicStage() {
-        PROCESS_CANCEL_REQUESTED.set(true);
+        RAF_PROCESS_STATE.compareAndSet(1, 2);
     }
 
     public boolean isRunning() {
-        return PROCESS_RUNNING.get();
+        return RAF_PROCESS_STATE.get() != 0;
     }
 
     /** Read the bounded canonical latest receipt. Unreadable evidence stays unavailable. */
@@ -109,7 +119,7 @@ public final class BetaEvidenceOrchestrator {
                 return;
             }
 
-            if (PROCESS_CANCEL_REQUESTED.get()) {
+            if (RAF_PROCESS_STATE.get() == 2) {
                 finish(context, receipt, "BLOCKED", "USER_CANCELLED_AFTER_BOOTSTRAP_PREFLIGHT", listener);
                 return;
             }
@@ -136,7 +146,7 @@ public final class BetaEvidenceOrchestrator {
                 }
             }
 
-            if (PROCESS_CANCEL_REQUESTED.get()) {
+            if (RAF_PROCESS_STATE.get() == 2) {
                 finish(context, receipt, "BLOCKED", "USER_CANCELLED_AFTER_SINGLE_OBSERVATION", listener);
                 return;
             }
@@ -152,7 +162,7 @@ public final class BetaEvidenceOrchestrator {
                 String seriesReason = "TARGET_REACHED";
 
                 for (int index = 0; index < target; index++) {
-                    if (PROCESS_CANCEL_REQUESTED.get()) {
+                    if (RAF_PROCESS_STATE.get() == 2) {
                         seriesState = "BLOCKED";
                         seriesReason = "USER_CANCELLED_SERIES_AFTER_COMPLETED_TRIAL";
                         break;
@@ -190,7 +200,7 @@ public final class BetaEvidenceOrchestrator {
                 }
             }
 
-            if (PROCESS_CANCEL_REQUESTED.get()) {
+            if (RAF_PROCESS_STATE.get() == 2) {
                 finish(context, receipt, "BLOCKED", "USER_CANCELLED_BEFORE_ANALYSIS", listener);
                 return;
             }
@@ -218,7 +228,7 @@ public final class BetaEvidenceOrchestrator {
                 }
             }
 
-            if (PROCESS_CANCEL_REQUESTED.get()) {
+            if (RAF_PROCESS_STATE.get() == 2) {
                 finish(context, receipt, "BLOCKED", "USER_CANCELLED_BEFORE_EXPORT", listener);
                 return;
             }
@@ -258,9 +268,6 @@ public final class BetaEvidenceOrchestrator {
             } catch (Throwable ignored) {
                 if (listener != null) listener.onFinished(receipt, null);
             }
-        } finally {
-            PROCESS_RUNNING.set(false);
-            PROCESS_CANCEL_REQUESTED.set(false);
         }
     }
 

@@ -135,6 +135,17 @@ public final class PaBenchmarkReceipt {
                                        String seriesId,
                                        int seriesIndex,
                                        int seriesTargetN) throws Exception {
+        return recordExecution(context, elf, linker, exitCode, stdout, executionError,
+            timedOut, stdoutTruncated, stdoutObservedBytes, wallTimeMs, environmentBefore,
+            environmentAfter, seriesId, seriesIndex, seriesTargetN, false);
+    }
+
+    // RAF exact-history route; legacy callers still receive latest.
+    public static synchronized File recordExecution(Context context, File elf, String linker,
+            int exitCode, String stdout, Throwable executionError, boolean timedOut,
+            boolean stdoutTruncated, long stdoutObservedBytes, long wallTimeMs,
+            JSONObject environmentBefore, JSONObject environmentAfter, String seriesId,
+            int seriesIndex, int seriesTargetN, boolean returnHistory) throws Exception {
         JSONObject receipt = new JSONObject();
         String generatedAt = utcNow();
 
@@ -284,13 +295,13 @@ public final class PaBenchmarkReceipt {
         String shortHash = identityHash.length() >= 12 ? identityHash.substring(0, 12) : identityHash;
         String seriesPart = governedSeries ? "_s" + sanitize(governedSeriesId) + "_i" + seriesIndex : "_adhoc";
         File historyFile = new File(historyDirectory,
-            "pa_v3_" + utcFileStamp() + seriesPart + "_" + evidenceState.toLowerCase(Locale.US) + "_" + shortHash + ".json");
+            "pa_v3_" + utcFileStamp() + seriesPart + "_" + evidenceState.toLowerCase(Locale.US) + "_" + shortHash + "_" + java.util.UUID.randomUUID().toString() + ".json");
         receipt.put("history_file", historyFile.getAbsolutePath());
         receipt.put("latest_file", getReceiptFile(context).getAbsolutePath());
 
         writeAtomicFile(historyFile, receipt);
         writeAtomicFile(getReceiptFile(context), receipt);
-        return getReceiptFile(context);
+        return returnHistory ? historyFile : getReceiptFile(context);
     }
 
     public static JSONObject read(Context context) {

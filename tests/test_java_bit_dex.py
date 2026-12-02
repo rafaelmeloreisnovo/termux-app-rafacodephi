@@ -3,6 +3,7 @@
 import importlib.util
 from pathlib import Path
 import hashlib
+import json
 import struct
 import sys
 import tempfile
@@ -10,6 +11,7 @@ import unittest
 import zipfile
 import zlib
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 spec = importlib.util.spec_from_file_location("dexgate", Path(__file__).resolve().parents[1] / "scripts/verify_java_bit_dex.py")
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
@@ -87,6 +89,53 @@ class DexTests(unittest.TestCase):
                 z.writestr("classes2.dex", DATA)
             with self.assertRaises(ValueError):
                 gate.verify(p)
+
+    def test_packaged_matrix_discovery_and_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "build"
+            requested = root / "outputs/apk/debug"
+            actual = root / "intermediates/apk/debug"
+            actual.mkdir(parents=True)
+            apk = actual / "termux-app_fixture_arm64-v8a.apk"
+            with zipfile.ZipFile(apk, "w") as z:
+                z.writestr("classes.dex", DATA)
+            metadata = actual / "output-metadata.json"
+            def write(names):
+                metadata.write_text(json.dumps({"variantName": "debug", "elements": [
+                    {"outputFile": name} for name in names]}), encoding="utf-8")
+            write([apk.name])
+            self.assertEqual(gate.artifact_paths(requested, "fixture"), [apk])
+            self.assertEqual(gate.verify(apk)["status"], "PASS_SCOPED")
+            with self.assertRaises(ValueError):
+                gate.artifact_paths(requested, "stale")
+            write([apk.name, apk.name])
+            with self.assertRaises(ValueError):
+                gate.artifact_paths(requested, "fixture")
+            write(["../" + apk.name])
+            with self.assertRaises(ValueError):
+                gate.artifact_paths(requested, "fixture")
+            write(["missing.apk"])
+            with self.assertRaises(ValueError):
+                gate.artifact_paths(requested)
+            write([apk.name])
+            # A second valid metadata matrix is ambiguous, not a fallback.
+            other = root / "outputs/apk/other/debug"
+            other.mkdir(parents=True)
+            (other / apk.name).write_bytes(apk.read_bytes())
+            (other / metadata.name).write_bytes(metadata.read_bytes())
+            with self.assertRaises(ValueError):
+                gate.artifact_paths(requested, "fixture")
+
+    def test_explicit_artifact_directory_compatibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            apk = directory / "sample.apk"
+            with zipfile.ZipFile(apk, "w") as z:
+                z.writestr("classes.dex", DATA)
+            self.assertEqual(gate.artifact_paths(directory), [apk])
+            self.assertEqual(gate.artifact_paths(apk), [apk])
+            with self.assertRaises(ValueError):
+                gate.artifact_paths(directory / "missing.apk")
 
 
 if __name__ == "__main__":
