@@ -67,6 +67,30 @@ jobs:
             --receipt build/reports/rafcodephi-build-properties-overlay.json
           chmod +x scripts/run-docker.sh scripts/build-rafcodephi-local-pkg-candidate.sh scripts/build-rafcodephi-real-bootstrap.sh build-package-rafcodephi.sh
 
+      - name: Checkout reviewed NDK29 provisioner from merged producer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rafaelmeloreisnovo/termux-packages
+          ref: 47cfba882651ad0ad810ae26b750c2378092033f
+          path: ndk-provisioner-source
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: scripts/ci/rafcodephi_prepare_ndk29.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Provision reviewed SHA256-pinned NDK29 in restricted builder
+        working-directory: termux-packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C ../ndk-provisioner-source rev-parse HEAD)" = "47cfba882651ad0ad810ae26b750c2378092033f"
+          source_file=../ndk-provisioner-source/scripts/ci/rafcodephi_prepare_ndk29.sh
+          test "$(git hash-object "$source_file")" = "62715a87af6e9c6e527fffa1122fe07a7b7914bd"
+          mkdir -p build/reports
+          cp "$source_file" build/reports/rafcodephi_prepare_ndk29.sh
+          ./scripts/run-docker.sh bash build/reports/rafcodephi_prepare_ndk29.sh \
+            2>&1 | tee build/reports/local-pkg-ndk29-provision.log
+
       - name: Build source-built ARM32 ARM64 local-pkg pair
         working-directory: termux-packages
         shell: bash
@@ -74,7 +98,7 @@ jobs:
           set -euo pipefail
           mkdir -p build/reports
           set +e
-          ./scripts/run-docker.sh \
+          ./scripts/run-docker.sh env NDK=/home/builder/.termux-build/android-ndk-r29 \
             ./scripts/build-rafcodephi-local-pkg-candidate.sh \
               --architectures arm,aarch64 \
               --out output/rafcodephi-local-pkg \
