@@ -1,0 +1,65 @@
+# ci_track: internal
+# ci_abis: armeabi-v7a,arm64-v8a
+name: Low-level route validation (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      route:
+        description: 'Scoped validation: java, elf, or both; not a release gate'
+        required: true
+        default: java
+        type: choice
+        options:
+          - java
+          - elf
+          - both
+permissions:
+  contents: read
+jobs:
+  selected-route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact revision and selected lane
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          ROUTE: ${{ inputs.route }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          case "$ROUTE" in java|elf|both) ;; *) exit 64;; esac
+          if [[ "$ROUTE" != elf ]]; then
+            bash scripts/verify_lowlevel_contract.sh
+            bash scripts/verify_pure_java_bit_core.sh
+            python3 tests/test_pure_java_dependency_gate.py
+            echo 'JAVA_JVM=PASS_SCOPED'
+          else
+            echo 'JAVA_JVM=NOT_RUN'
+          fi
+          if [[ "$ROUTE" != java ]]; then
+            out=$(mktemp -d)
+            trap 'rm -rf "$out"' EXIT
+            for target in armv7a-linux-androideabi21 aarch64-linux-android21; do
+              binary="$out/$target"
+              clang --target="$target" -fuse-ld=lld -std=c11 -Wall -Wextra -Werror \
+                -ffreestanding -fno-builtin -fno-stack-protector -fomit-frame-pointer \
+                -nostdlib -static -Wl,-no-pie,-e,_start,--gc-sections \
+                bootstrap/proot_freestanding.c -o "$binary"
+              readelf -hW "$binary"
+              readelf -lW "$binary" > "$binary.program"
+              readelf -dW "$binary" > "$binary.dynamic"
+              readelf -Ws "$binary" > "$binary.symbols"
+              if grep -q 'INTERP' "$binary.program" || grep -q 'NEEDED' "$binary.dynamic"; then exit 65; fi
+              if ! awk '$7=="UND" && $8!="" {bad=1} END{exit bad}' "$binary.symbols"; then exit 66; fi
+              sha256sum "$binary"
+              echo "ELF_LINKED=$target"
+            done
+          else
+            echo 'ELF=NOT_RUN'
+          fi
+          echo 'DEX=NOT_RUN ART=NOT_RUN ARM_PHYSICAL=NOT_RUN QEMU=NOT_RUN claim_allowed=false'

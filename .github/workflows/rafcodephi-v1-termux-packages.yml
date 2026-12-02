@@ -14,6 +14,7 @@ on:
     branches: [master]
     paths:
       - '.github/workflows/rafcodephi-v1-termux-packages.yml'
+      - 'scripts/prepare_bootstrap_env.sh'
       - 'data/contracts/termux-packages-rafcodephi-pin.v1.json'
       - 'scripts/resolve_termux_packages_pin.py'
       - 'docs/RAFCODEPHI_V1_TERMUX_PACKAGES.md'
@@ -252,6 +253,17 @@ jobs:
         with:
           java-version: '17'
           prepare-bootstrap: 'false'
+
+      - name: Provision strict BLAKE3 checksum tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v b3sum >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends b3sum
+          fi
+          command -v b3sum
+          b3sum --version
 
       - name: Install focused test dependency
         run: python3 -m pip install --disable-pip-version-check pytest
