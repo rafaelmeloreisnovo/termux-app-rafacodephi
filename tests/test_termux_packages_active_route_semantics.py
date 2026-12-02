@@ -41,7 +41,7 @@ def main() -> int:
     canonical = doc["channels"]["canonical"]
     candidate = doc["channels"]["candidate"]
     assert canonical["state"] == "MERGED_BASELINE"
-    assert canonical["commit"] == "6ce1684366a3e6b2e8e023a660071b26b2288961"
+    assert canonical["commit"] == "0300561f3d5896954a216fdc13dea7a347184045"
     assert candidate["state"] == "BLOCKED_NO_ACTIVE_UNMERGED_CANDIDATE"
     assert candidate["promotion_target"] == "canonical"
     assert canonical["commit"] != candidate["commit"]
@@ -52,8 +52,8 @@ def main() -> int:
     }
     assert candidate["commit"] == "TOKEN_VAZIO"
     assert 174 in merged_history
-    assert canonical["source_lineage_prs"] == [174, 179, 183, 184, 196, 175, 195, 198]
-    assert any(entry.get("merged_pr") == 198 and entry.get("merge_commit") == canonical["commit"]
+    assert canonical["source_lineage_prs"] == [174, 179, 183, 184, 196, 175, 195, 198, 199, 176]
+    assert any(entry.get("merged_pr") == 176 and entry.get("merge_commit") == canonical["commit"]
                for entry in doc["pin_history"])
     assert canonical["build_gate"] == "BLOCKED_MAIN_EXACT_SHA_APK_AND_SIGNED_APT_NOT_PROVEN"
     assert 183 in merged_history
@@ -92,8 +92,11 @@ def main() -> int:
     assert "TERMUX_PACKAGES_RAF_REF: canonical" in apk_matrix
     assert "default: canonical" in v1 and "resolve_termux_packages_pin.py" in v1
     assert "default: canonical" in control and "resolve_termux_packages_pin.py" in control
-    # Docker may mount producer scripts without their executable bit. Invoke Bash explicitly.
     assert "bash ./scripts/build-rafcodephi-real-bootstrap.sh --architectures arm,aarch64" in control
+    enterprise = (ROOT / ".github/workflows/freestanding-enterprise-closure.yml").read_text()
+    assert "TERMUX_PACKAGES_RAF_CHANNEL: canonical" in enterprise
+    for route in (control, enterprise):
+        assert "github.event_name == 'pull_request' && 'candidate'" not in route
     assert "TERMUX_PACKAGES_RAF_CHANNEL: canonical" in beta
     assert "resolve_termux_packages_pin.py" in beta
     assert "bcb1dfec1ecc72cd3acee80b5bf3706cead4849c" not in beta

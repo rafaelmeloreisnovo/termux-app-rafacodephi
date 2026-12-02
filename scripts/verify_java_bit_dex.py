@@ -155,9 +155,13 @@ def verify(path):
             "device_runtime": "TOKEN_VAZIO_NOT_RUN", "performance": "TOKEN_VAZIO_PERFORMANCE_UNMEASURED"}
 
 
-def artifact_paths(requested, expected_tag=""):
+def artifact_paths(requested, expected_tag=None):
     """Resolve the same AGP output matrix as the bootstrap payload verifier."""
-    if not requested.exists() and requested.parent.name == "apk" and requested.name in ("debug", "release"):
+    import os
+    if expected_tag is None:
+        expected_tag = os.environ.get("TERMUX_APK_VERSION_TAG", "")
+    agp_path = requested.parent.name == "apk" and requested.name in ("debug", "release")
+    if not requested.exists() and agp_path:
         if __package__:
             from .verify_apk_bootstrap_payload import discover_packaged_apk_directory
         else:
@@ -168,16 +172,17 @@ def artifact_paths(requested, expected_tag=""):
         return [requested]
     metadata = requested / "output-metadata.json"
     if not metadata.is_file():
-        # Retain support for explicit directories of manually supplied APKs.
+        # Retain explicit manually supplied APK directories, never unbound AGP outputs.
+        require(not agp_path, "AGP output metadata missing")
         return sorted(requested.glob("*.apk"))
     data = json.loads(metadata.read_text(encoding="utf-8"))
     names = [entry["outputFile"] for entry in data["elements"]]
-    require(bool(names) and len(names) == len(set(names)), "empty/duplicate APK metadata")
-    require(all(Path(name).name == name and name.endswith(".apk") for name in names),
+    require(all(isinstance(name, str) and Path(name).name == name and name.endswith(".apk") for name in names),
             "unsafe APK metadata output path")
+    require(bool(names) and len(names) == len(set(names)), "empty or duplicate APK metadata outputs")
     require(not expected_tag or all(name.startswith("termux-app_" + expected_tag + "_") for name in names),
             "stale APK version tag")
-    paths = [requested / name for name in names]
+    paths = [requested / name for name in sorted(names)]
     require(all(path.is_file() and path.stat().st_size > 0 for path in paths),
             "metadata references missing/empty APK")
     return paths
