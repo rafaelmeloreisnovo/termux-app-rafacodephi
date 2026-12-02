@@ -18,6 +18,7 @@ ACTIVE_ROUTES = (
     ROOT / ".github/workflows/rafcodephi-v1-termux-packages.yml",
     ROOT / ".github/workflows/rafcodephi-control-center-real-runtime.yml",
     ROOT / ".github/workflows/beta-build-libllvm18-unblock.yml",
+    ROOT / ".github/workflows/freestanding-enterprise-closure.yml",
 )
 
 
@@ -41,7 +42,7 @@ def main() -> int:
     canonical = doc["channels"]["canonical"]
     candidate = doc["channels"]["candidate"]
     assert canonical["state"] == "MERGED_BASELINE"
-    assert canonical["commit"] == "aff0d7b127350f2c1c8b8121f1d0bac530996e7a"
+    assert canonical["commit"] == "0300561f3d5896954a216fdc13dea7a347184045"
     assert candidate["state"] == "BLOCKED_NO_ACTIVE_UNMERGED_CANDIDATE"
     assert candidate["promotion_target"] == "canonical"
     assert canonical["commit"] != candidate["commit"]
@@ -52,8 +53,8 @@ def main() -> int:
     }
     assert candidate["commit"] == "TOKEN_VAZIO"
     assert 174 in merged_history
-    assert canonical["source_lineage_prs"] == [174, 179, 183, 184, 196, 175, 195]
-    assert any(entry.get("merged_pr") == 195 and entry.get("merge_commit") == canonical["commit"]
+    assert canonical["source_lineage_prs"] == [174, 179, 183, 184, 196, 175, 195, 198, 199, 176]
+    assert any(entry.get("merged_pr") == 176 and entry.get("merge_commit") == canonical["commit"]
                for entry in doc["pin_history"])
     assert canonical["build_gate"] == "BLOCKED_MAIN_EXACT_SHA_APK_AND_SIGNED_APT_NOT_PROVEN"
     assert 183 in merged_history
@@ -94,6 +95,10 @@ def main() -> int:
     assert "default: canonical" in control and "resolve_termux_packages_pin.py" in control
     enterprise = (ROOT / ".github/workflows/freestanding-enterprise-closure.yml").read_text()
     assert "TERMUX_PACKAGES_RAF_CHANNEL: canonical" in enterprise
+    assert "resolve_termux_packages_pin.py" in enterprise
+    assert "TERMUX_PACKAGES_RAF_REQUIRE_PINNED: 'true'" in enterprise
+    assert "python3 tests/test_termux_packages_active_route_semantics.py" in enterprise
+    assert "bash ./scripts/build-rafcodephi-real-bootstrap.sh --architectures arm,aarch64" in control
     for route in (control, enterprise):
         assert "github.event_name == 'pull_request' && 'candidate'" not in route
     assert "TERMUX_PACKAGES_RAF_CHANNEL: canonical" in beta

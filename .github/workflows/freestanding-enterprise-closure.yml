@@ -58,7 +58,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # No active producer candidate is verified; use the immutable merged baseline.
+  # Automatic app builds use the contract's merged producer; the inactive preview stays blocked.
   TERMUX_PACKAGES_RAF_CHANNEL: canonical
   TERMUX_PACKAGES_RAF_REQUIRE_PINNED: 'true'
   CLAIM_ALLOWED: 'false'
@@ -86,6 +86,7 @@ jobs:
             tests.test_inject_freestanding_gate_manifest \
             tests.test_raf_bootstrap_profile \
             tests.test_rafcodephi_relative_symlinks -v
+          python3 tests/test_termux_packages_active_route_semantics.py
           /bin/sh -n scripts/device_promote_freestanding_runtime.sh
           python3 -m json.tool \
             docs/contracts/raf.freestanding-runtime-evidence.v1.schema.json >/dev/null
@@ -131,7 +132,7 @@ jobs:
             | tee build/reports/freestanding-packages-pin.json
 
       - name: Setup Java 21
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
           distribution: temurin
           java-version: '21'
