@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_TARGET = Path("governance/provider/PROVIDER_RULESET_TARGET.v3.json")
-DEFAULT_WITNESS = Path("governance/provider/PROVIDER_RULESET_EXTERNAL_WITNESS_20260926.v2.json")
+DEFAULT_WITNESS = Path("governance/provider/PROVIDER_RULESET_EXTERNAL_WITNESS_20261202.v2.json")
 DEFAULT_JSON = Path("reports/provider-protection-receipt.json")
 DEFAULT_MD = Path("reports/provider-protection-receipt.md")
 API_VERSION = "2022-11-28"
