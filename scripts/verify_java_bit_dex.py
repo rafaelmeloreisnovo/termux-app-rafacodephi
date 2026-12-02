@@ -155,12 +155,42 @@ def verify(path):
             "device_runtime": "TOKEN_VAZIO_NOT_RUN", "performance": "TOKEN_VAZIO_PERFORMANCE_UNMEASURED"}
 
 
+def artifact_paths(path):
+    # Apply the same metadata checks to direct and nested AGP output paths.
+    import os
+    expected_tag = os.environ.get("TERMUX_APK_VERSION_TAG", "")
+    agp_path = path.parent.name == "apk" and path.name in ("debug", "release")
+    if not path.exists() and agp_path:
+        if __package__:
+            from .verify_apk_bootstrap_payload import discover_packaged_apk_directory
+        else:
+            from verify_apk_bootstrap_payload import discover_packaged_apk_directory
+        path = discover_packaged_apk_directory(path, expected_tag)
+    if not path.is_dir():
+        require(path.is_file(), "artifact missing")
+        return [path]
+    metadata = path / "output-metadata.json"
+    if not metadata.is_file():
+        require(not agp_path, "AGP output metadata missing")
+        return sorted(path.glob("*.apk"))
+    data = json.loads(metadata.read_text(encoding="utf-8"))
+    names = [entry["outputFile"] for entry in data["elements"]]
+    require(bool(names) and len(names) == len(set(names)), "empty or duplicate APK metadata outputs")
+    require(all(isinstance(name, str) and Path(name).name == name and name.endswith(".apk")
+                for name in names), "unsafe APK metadata output path")
+    require(not expected_tag or all(name.startswith("termux-app_" + expected_tag + "_")
+                                    for name in names), "stale APK version tag")
+    paths = [path / name for name in sorted(names)]
+    require(all(item.is_file() and item.stat().st_size > 0 for item in paths),
+            "metadata references missing/empty APK")
+    return paths
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifacts", nargs="+", type=Path)
     args = parser.parse_args()
     paths = []
     for path in args.artifacts:
-        paths.extend(sorted(path.glob("*.apk")) if path.is_dir() else [path])
+        paths.extend(artifact_paths(path))
     require(bool(paths), "no artifacts")
     print(json.dumps([verify(p) for p in paths], indent=2))
