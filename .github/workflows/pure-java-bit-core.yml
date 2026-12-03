@@ -71,7 +71,7 @@ jobs:
               "${ANDROID_HOME}/build-tools/35.0.0/d8" --version
             fi
           } > artifacts/receipts/java-pure-bit.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: java-pure-bit-receipt
