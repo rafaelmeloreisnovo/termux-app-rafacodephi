@@ -160,7 +160,7 @@ jobs:
 
       - name: Upload source-build evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: rafcodephi-control-center-source-build-${{ github.sha }}
           if-no-files-found: warn
@@ -236,7 +236,7 @@ jobs:
 
       - name: Upload ARM32 install candidate + bootstrap evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: rafcodephi-control-center-arm32-${{ github.sha }}
           path: |

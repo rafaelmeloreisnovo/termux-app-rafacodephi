@@ -61,7 +61,7 @@ jobs:
             LICENSE-RAFCODEPHI-STUDY-RESEARCH.md > artifacts/receipts/lowlevel-static.sha256
           printf '%s\n' 'receipt_scope=static_contract_and_hosted_java_vectors' >> artifacts/receipts/lowlevel-static.sha256
           printf '%s\n' 'claim_allowed=false' >> artifacts/receipts/lowlevel-static.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lowlevel-static-receipt
           path: artifacts/receipts/lowlevel-static.sha256
