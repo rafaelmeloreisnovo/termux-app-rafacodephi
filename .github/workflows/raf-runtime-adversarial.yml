@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: RAF runtime adversarial
+on:
+  push:
+    paths:
+      - 'app/src/main/java/com/termux/app/benchmark/**'
+      - 'app/src/main/java/com/termux/app/orchestration/**'
+      - 'tests/rafmatrix/RAFProcessGuardSelftest.java'
+      - 'scripts/test_raf_process_guard.sh'
+      - '.github/workflows/raf-runtime-adversarial.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/test_raf_process_guard.sh

@@ -1,0 +1,3 @@
+# RAFMatrix ELF loader falsifier
+
+Parent ed7139d13d6496c3580d19121dfc8dfec6568aee. Run 46332395314 job 141564963198: host 64/64 and both links succeeded; QEMU failed exit 255 because PT_INTERP requested /system/bin/linker64. No DT_NEEDED does not prove loader independence. New standalone RAFMatrix build adds --no-dynamic-linker, gates PT_INTERP and AArch64 runtime relocation absence, bounds QEMU execution to 10 seconds per variant. Historical PA/bootstrap flags untouched. No host or device promotion. Rollback: revert successor; retain failure receipt. claim_allowed=false; test NOT_RUN at write.

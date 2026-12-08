@@ -1,0 +1,2 @@
+# PR547 unified operator gate
+Parent fd23af6c0c87ae59e5e4515ace64b420e7a9f103. Run 46339456616 exposed obsolete root routes and assertions tied to prior two-boolean lease. Preserve single Control Center and original root XML, route system audit and industrial diagnostics through expert buttons; existing wizard button retained. Test new atomic state transitions and explicit STOP vs Activity destruction. No bootstrap/receipt/publication predicates weakened. Prior root XML preserved in Git history. No provider enforcement change. claim_allowed=false; gate NOT_RUN at write.

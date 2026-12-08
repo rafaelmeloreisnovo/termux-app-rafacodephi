@@ -81,9 +81,27 @@ jobs:
       - name: Build debug APK
         id: build
         run: |
+          set -o pipefail
           chmod +x ./gradlew
           eval "$(./scripts/prepare_bootstrap_env.sh --print-env)"
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+          for attempt in 1 2 3; do
+            log="${RUNNER_TEMP}/vectra-gradle-attempt-${attempt}.log"
+            if ./gradlew :app:testDebugUnitTest :app:assembleDebug \
+                --no-daemon --max-workers=2 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if ! grep -Fq 'Received status code 429 from server: Too Many Requests' "$log"; then
+              echo "Gradle failed for a reason other than Maven HTTP 429; not retrying" >&2
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "Maven HTTP 429 persisted through three bounded attempts" >&2
+              exit 1
+            fi
+            delay=$((attempt * 20))
+            echo "Maven HTTP 429 observed; retrying after ${delay}s (${attempt}/3)" >&2
+            sleep "$delay"
+          done
 
       - name: Generate Vectra-grade diagnostic artifacts
         id: artifacts

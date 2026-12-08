@@ -60,11 +60,13 @@ def test_orchestrator_has_process_wide_single_flight_nonempty_plan_watchdog_canc
     required = [
         'SCHEMA = "rafcodephi.beta-evidence-orchestrator/v1"',
         'EXPORT_DIRECTORY = "beta-evidence"',
-        "private static final AtomicBoolean PROCESS_RUNNING",
-        "private static final AtomicBoolean PROCESS_CANCEL_REQUESTED",
+        "private static final AtomicInteger RAF_PROCESS_STATE",
+        "finally { RAF_PROCESS_STATE.set(0); }",
+        "RAF_PROCESS_STATE.compareAndSet(1, 2)",
         "!plan.hasSelectedAction()",
-        "PROCESS_RUNNING.compareAndSet(false, true)",
-        "PROCESS_CANCEL_REQUESTED.get()",
+        "RAF_PROCESS_STATE.compareAndSet(0, 1)",
+        "RAF_PROCESS_STATE.get() == 2",
+        "RAF_PROCESS_STATE.get() != 0",
         "BootstrapReadinessGate.evaluate(context)",
         "PaBenchmarkRunner.runOnce(context)",
         "PaBenchmarkSeriesAnalyzer.MIN_DISTRIBUTION_N",
@@ -91,6 +93,11 @@ def test_orchestrator_has_process_wide_single_flight_nonempty_plan_watchdog_canc
     ]
     for token in required:
         assert token in engine
+
+    # Single-word lease must not regress to separate flags.
+    assert "AtomicBoolean PROCESS_RUNNING" not in engine
+    assert "AtomicBoolean PROCESS_CANCEL_REQUESTED" not in engine
+    assert engine.count("RAF_PROCESS_STATE.set(0)") == 3
 
     conservative = engine.index('receipt.put("external_export_state", "NOT_MEASURED")')
     canonical_write = engine.index("atomicWrite(historyFile", conservative)
@@ -156,6 +163,11 @@ def test_control_center_is_single_operator_surface_with_repair_run_all_vectra_an
     assert 'app:key="rafcodephi_control_center"' in prefs
     assert 'app:title="RAFCODEΦ · Control Center"' in prefs
     assert 'android:targetClass="com.termux.app.activities.BetaOrchestratorActivity"' in prefs
+    destroy = ui.split("protected void onDestroy()", 1)[1].split("@Override", 1)[0]
+    assert "orchestrator.cancelAfterCurrentAtomicStage()" not in destroy
+    assert "rafOpenSystemAudit.setEnabled(!running)" in ui
+    assert "rafOpenIndustrialDiagnostics.setEnabled(!running)" in ui
+    assert "SystemAuditActivity.EXTRA_FOCUS_INDUSTRIAL_DIAGNOSTICS" in ui
     # The unified flow is the normal entrypoint, while the direct Vectra route
     # remains intentionally available as an expert recovery/diagnostics path.
     assert 'app:key="vectra_runtime"' in prefs
