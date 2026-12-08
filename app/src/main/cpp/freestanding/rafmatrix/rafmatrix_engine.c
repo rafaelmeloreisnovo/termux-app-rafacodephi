@@ -56,10 +56,10 @@ extern void RAFneonAdd(RAFu32 *,const RAFu32 *,const RAFu32 *,RAFu32); /* AAPCS6
 static void RAFdispatch(const RAFrow *v,RAFu32 *a){ /* No heap, external calls or syscalls. */
     RAFu32 *d=a+v->d;const RAFu32 *s=a+v->s,*t=a+v->t; /* Validated pointers. */
     if(v->op==RAF_MATMUL){ /* Independent traversal of output matrix. */
-        for(RAFu32 q=0;q<v->dn;++q){ /* Flatten output coordinates. */
-            RAFu32 row=q/v->c,col=q%v->c,sum=0; /* Logical index. */
-            for(RAFu32 k=0;k<v->k;++k)sum+=RAFqmul(s[row*v->k+k],t[k*v->c+col]); /* Modular accumulator. */
-            d[q]=sum; /* Output cell. */
+        for(RAFu32 row=0;row<v->r;++row)for(RAFu32 col=0;col<v->c;++col){ /* Coordinates without variable division. */
+            RAFu32 sum=0;
+            for(RAFu32 k=0;k<v->k;++k)sum+=RAFqmul(s[row*v->k+k],t[k*v->c+col]);
+            d[row*v->c+col]=sum;
         } /* End product. */
         return; /* Specialization complete. */
     } /* End matmul. */
@@ -88,7 +88,7 @@ static void RAFdispatch(const RAFrow *v,RAFu32 *a){ /* No heap, external calls o
         break; /* End add. */
       case RAF_QMUL:for(RAFu32 i=0;i<v->dn;++i)d[i]=RAFqmul(s[i],t[i]);break; /* Q16. */
       case RAF_ROT:for(RAFu32 i=0;i<v->dn;++i)d[i]=RAFrotate(s[i],v->arg);break; /* Rotation. */
-      case RAF_TRANSPOSE:for(RAFu32 i=0;i<v->dn;++i)d[(i%v->c)*v->r+i/v->c]=s[i];break; /* Transpose. */
+      case RAF_TRANSPOSE:for(RAFu32 row=0;row<v->r;++row)for(RAFu32 col=0;col<v->c;++col)d[col*v->r+row]=s[row*v->c+col];break; /* Division-free transpose. */
       default:break; /* Unreachable after preflight. */
     } /* End operation. */
 } /* End dispatch. */
