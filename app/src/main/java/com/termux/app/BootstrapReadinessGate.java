@@ -130,6 +130,10 @@ public final class BootstrapReadinessGate {
             observeRealExecutable(checks, "$PREFIX/bin/" + name, new File(bin, name));
         }
 
+        // PRoot uses a separate app-provided loader. ELF presence does not
+        // establish execution; keep this observation independent of shell/APT.
+        observeProotLoaders(context, checks);
+
         boolean pass = startup.isPass() && profilePass;
         String state = pass ? STATE_PASS : STATE_BLOCKED;
         String reason;
@@ -334,6 +338,30 @@ public final class BootstrapReadinessGate {
     private static String bounded(String value, int limit) {
         if (value == null) return "null";
         return value.length() <= limit ? value : value.substring(0, limit) + "…";
+    }
+
+    private static void observeProotLoaders(Context context, List<Check> checks) {
+        File files = context.getFilesDir();
+        File applib = files == null ? null : new File(files, "applib");
+        String abi = expectedBootstrapArch();
+        observeRealExecutable(checks, "$FILES/applib/libproot-loader.so",
+            applib == null ? null : new File(applib, "libproot-loader.so"));
+        if ("aarch64".equals(abi) || "x86_64".equals(abi)) {
+            observeRealExecutable(checks, "$FILES/applib/libproot-loader32.so",
+                applib == null ? null : new File(applib, "libproot-loader32.so"));
+        }
+        // The installed APK library directory is a distinct source. Do not
+        // equate its contents with the path PRoot will actually resolve.
+        String nativeDir = context.getApplicationInfo().nativeLibraryDir;
+        File nativeLibs = nativeDir == null || nativeDir.isEmpty() ? null : new File(nativeDir);
+        observeRealExecutable(checks, "$APK/native/libproot-loader.so",
+            nativeLibs == null ? null : new File(nativeLibs, "libproot-loader.so"));
+        if ("aarch64".equals(abi) || "x86_64".equals(abi)) {
+            observeRealExecutable(checks, "$APK/native/libproot-loader32.so",
+                nativeLibs == null ? null : new File(nativeLibs, "libproot-loader32.so"));
+        }
+        checks.add(new Check("proot_device_execution", STATE_UNAVAILABLE, "NOT_RUN",
+            "loader_presence_only_execution_requires_device_receipt"));
     }
 
     private static void observeRealExecutable(List<Check> checks, String name, File file) {
