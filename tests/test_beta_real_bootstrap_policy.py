@@ -44,6 +44,18 @@ class BetaRealBootstrapPolicyTests(unittest.TestCase):
         self.assertIn("dpkg_status_missing_or_empty", gate)
         self.assertIn("apt_source_definition_missing", gate)
 
+    def test_proot_loader_observation_does_not_promote_runtime(self):
+        gate = self.read("app/src/main/java/com/termux/app/BootstrapReadinessGate.java")
+        startup = gate.split("public static Report evaluateStartup", 1)[1].split(
+            "public static Report evaluate(", 1)[0]
+        self.assertNotIn("observeProotLoaders", startup)
+        self.assertIn("observeProotLoaders(context, checks)", gate)
+        self.assertIn('$FILES/applib/libproot-loader.so', gate)
+        self.assertIn('$FILES/applib/libproot-loader32.so', gate)
+        self.assertIn('$APK/native/libproot-loader.so', gate)
+        self.assertIn('new Check("proot_device_execution", STATE_UNAVAILABLE, "NOT_RUN"', gate)
+        self.assertIn("boolean pass = startup.isPass() && profilePass;", gate)
+
     def test_symlinks_manifest_is_source_only_not_runtime_file(self):
         gate = self.read("app/src/main/java/com/termux/app/BootstrapReadinessGate.java")
         installer = self.read("app/src/main/java/com/termux/app/TermuxInstaller.java")
